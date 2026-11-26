@@ -79,8 +79,11 @@ EZHR_CLIENT_KEY=ezk_...
 EZHR_SECRET_KEY=ezs_...
 ```
 
-`EZHR_BASE_URL` is the address of your EZ HR server, with no trailing slash. Your Laravel app's `APP_URL` must match the
-**Domain** you gave the key (or set `EZHR_APP_HOST` to that host).
+- `EZHR_BASE_URL` is the address of your EZ HR server, for example `https://ezhr.69-62-75-146.nip.io`. No trailing slash
+  and no `/v1`: the package adds the paths itself.
+- Your Laravel app's `APP_URL` host must match the **Domain** you gave the key, or you set `EZHR_APP_HOST` to that host.
+  On a local machine with `APP_URL=http://localhost:8000`, create the key with the domain `localhost`.
+- After you change `.env`, run `php artisan config:clear` (a cached config keeps the old values).
 
 ### 5. Test the connection
 
