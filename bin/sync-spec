@@ -1,0 +1,6 @@
+#!/bin/sh
+# Copies the backend OpenAPI file into the package tests. Run it after the backend routes change.
+set -e
+cd "$(dirname "$0")/.."
+cp ../../backend/api/openapi.yaml tests/fixtures/openapi.yaml
+echo "tests/fixtures/openapi.yaml updated"

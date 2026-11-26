@@ -1,0 +1,16 @@
+# Changelog
+
+All notable changes to this package. Format: [Keep a Changelog](https://keepachangelog.com), versions follow [SemVer](https://semver.org).
+
+## [1.0.0] - 2026-11-26
+
+### Added
+- Package core: configuration, token exchange with caching, HTTP layer (retries, error mapping, events), pagination, file upload, `ezhr:install` and `ezhr:test-connection`.
+- Resources: organization, roles, users, security (with email settings), audit, privacy, companies (grades, departments, locations, org chart), employees (bank, compensation, documents), files, imports, policies, e-sign, announcements, holidays, celebrations and support tickets.
+- A local file path, `SplFileInfo` or `UploadedFile` can be given wherever a `fileId` is expected; it is uploaded first.
+- Resources: approvals (with workflows), leave (types, settings, requests), attendance (shifts, rota), payroll (settings, runs, adjustments, exports, profile).
+- `payroll()->runs()->waitUntil($id)` polls a pay run until its calculation is done (it throws if the run fails or the time runs out).
+- Resources: expenses, travel, assets, helpdesk, recruitment, performance, training and reports. Every organization-level EZ HR operation (261) now has an SDK method.
+- Receipts: a local file in `expenses()->record()` (`fileId`) and in `travel()->claims()->record()` (`fileIds`) is uploaded as a receipt first.
+- `EzHr::fake()` and `EzHr::assertSent()` for testing your own code without an EZ HR server.
+- Full README and a method reference (`docs/REFERENCE.md`).
