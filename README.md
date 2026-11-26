@@ -1,8 +1,9 @@
 # EZ HR for Laravel
 
-Everything an organization can do in EZ HR, from your Laravel app: people, leave, attendance, payroll, expenses, travel,
-assets, helpdesk, recruitment, performance, training, reports and more. It works with the same rules the EZ HR web app
-uses, so nothing is skipped and nothing behaves differently.
+Run your EZ HR organization from your own Laravel app. People, leave, attendance, payroll, expenses, travel, assets,
+helpdesk, recruitment, performance, training, reports and more: **261 methods, one for every organization-level
+operation** of the EZ HR web app. The SDK goes through the same backend and the same rules as the dashboard, so
+validation, approvals, limits and the audit trail all behave the same.
 
 ```php
 use EzHr\Laravel\Facades\EzHr;
@@ -12,12 +13,23 @@ $run = EzHr::payroll()->runs()->create($companyId, ['month' => '2026-11']);
 $run = EzHr::payroll()->runs()->waitUntil($run['id']);   // the calculation runs in the background
 ```
 
-- PHP 8.2 or newer, Laravel 10, 11, 12 or 13.
-- 261 methods, one for every organization-level operation. See the [method reference](docs/REFERENCE.md).
+**Contents:** [Quick start](#quick-start) · [How it works](#how-it-works) · [Rules you should know](#rules-you-should-know) ·
+[What is in the SDK](#what-is-in-the-sdk) · [Using it](#using-it) · [Recipes](#recipes) · [Errors](#errors) ·
+[Troubleshooting](#troubleshooting) · [Testing](#testing-your-code) · [Configuration](#configuration) ·
+[Method reference](docs/REFERENCE.md)
 
-## Install
+- PHP 8.2 or newer. Laravel 10, 11, 12 or 13.
+- Not covered on purpose: the employee self-service area (`/me`), sign-in, Platform Admin and key management. A key acts
+  as the organization, not as a person. See [What a key cannot do](#what-a-key-cannot-do).
 
-The package is installed straight from its GitHub repository, so add the repository to your app's `composer.json` once:
+## Quick start
+
+Five steps, about five minutes.
+
+### 1. Install
+
+The package is installed straight from its GitHub repository (it is not on Packagist). Add the repository to your app's
+`composer.json` once:
 
 ```json
 "repositories": [
@@ -25,28 +37,41 @@ The package is installed straight from its GitHub repository, so add the reposit
 ]
 ```
 
-Then:
-
 ```bash
 composer require ezhr/laravel-sdk
 php artisan ezhr:install
 ```
 
-`composer update` picks up every new release that fits your version constraint.
+`ezhr:install` publishes `config/ezhr.php` and prints the three `.env` lines you need. Later, `composer update
+ezhr/laravel-sdk` picks up every new release that fits your version constraint.
 
 > Composer reads GitHub through its API, and anonymous use has a low rate limit. On a CI server, give Composer a
 > read-only token once: `composer config -g github-oauth.github.com <token>`. Without one it falls back to `git clone`,
 > which is slower but works.
 
-## Get your keys
+### 2. Ask for the SDK to be enabled
 
-1. In EZ HR open **Organization panel, SDK**. If the page says the SDK is not enabled, press **Ask EZ HR to enable it**:
-   Platform Admin turns it on for each organization.
-2. **Create key.** Give it a name, the **domain** of your Laravel app (the host of `APP_URL`, for example
-   `app.example.com`, or `*.example.com`) and, if you can, the **IP addresses** your server calls from.
-3. Copy the client key and the secret key. **The secret is shown once.**
+The SDK is **off by default**. EZ HR Platform Admin turns it on for each organization. In the Organization panel open
+**SDK**; if the page says the SDK is not enabled, press **Ask EZ HR to enable it**. When it is on, the page lets you
+create keys.
 
-Put them in `.env`:
+### 3. Create a key
+
+On the **SDK** page press **Create key** and fill in:
+
+| Field | What to put |
+| --- | --- |
+| **Name** | Anything that tells you which app it is: `Payroll sync`, `HR portal`. It shows in the audit log. |
+| **Domain** | The host of your Laravel app's `APP_URL`, for example `app.example.com`. A wildcard is allowed: `*.example.com`. |
+| **IP allow-list** (optional) | The public IP addresses or CIDR ranges your server calls from, for example `203.0.113.10` or `203.0.113.0/24`. Empty means any IP. |
+
+Copy the **client key** (`ezk_...`) and the **secret key** (`ezs_...`). **The secret is shown once.** If you lose it,
+use **Regenerate** to get a new one.
+
+You can have up to **10 active keys**: use one key per app or per environment so that you can revoke one without
+touching the others.
+
+### 4. Put the keys in `.env`
 
 ```dotenv
 EZHR_BASE_URL=https://your-ezhr-address
@@ -54,7 +79,10 @@ EZHR_CLIENT_KEY=ezk_...
 EZHR_SECRET_KEY=ezs_...
 ```
 
-Check the connection:
+`EZHR_BASE_URL` is the address of your EZ HR server, with no trailing slash. Your Laravel app's `APP_URL` must match the
+**Domain** you gave the key (or set `EZHR_APP_HOST` to that host).
+
+### 5. Test the connection
 
 ```bash
 php artisan ezhr:test-connection
@@ -68,72 +96,188 @@ php artisan ezhr:test-connection
  Permissions ........... 43
 ```
 
-## Security
+If it says anything else, see [Troubleshooting](#troubleshooting). Then start using it:
 
-- **A key can do everything the organization's Owner can do.** Treat the secret like a database password.
-- Use it **on your server only**. Never put the secret in browser code, a mobile app or a public repository.
-- Set an **IP allow-list** on the key. The domain is sent by your app and can be forged by someone who has the key; an IP cannot.
-- If a secret leaks, **Regenerate** it on the SDK page (the old secret and every token made with it stop at once) or **Revoke** the key.
-- A key cannot manage keys, sign people in, or use the employee self-service routes (`/v1/me/*`). It acts as the organization, not as a person.
-- Everything a key does is in the organization's audit log, named after the key ("SDK · Payroll sync").
+```php
+use EzHr\Laravel\Facades\EzHr;
+
+$companies = EzHr::companies()->list();
+```
 
 ## How it works
 
-The package swaps the key pair for a short-lived token (15 minutes), keeps it in your cache, and renews it before it
-ends and whenever EZ HR says it is no longer valid. Many queue workers share one token. You never handle tokens.
-Set `EZHR_CACHE_STORE` to use a specific cache store (the default store is used otherwise).
+```
+Your Laravel app ──(client key + secret)──▶ EZ HR  POST /v1/sdk/token
+                 ◀──── 15-minute token ─────
+Your Laravel app ──(token)────────────────▶ EZ HR  any organization operation
+```
+
+1. **The key identifies your organization.** The client key contains the organization and the key, so there is no
+   company code to send. A wrong key, a wrong secret, a revoked key or a key of another organization gets no access
+   at all.
+2. **The package swaps the key pair for a short-lived token** (15 minutes) and keeps it in your Laravel cache. It renews
+   it before it ends and whenever EZ HR says it is no longer valid. Many queue workers share one token, and you never
+   handle tokens yourself.
+3. **Every call is checked on EZ HR's side**: the SDK is enabled for your organization, the key is active, your server's
+   IP is on the allow-list (if you set one), the domain matches, and the key has the permission. EZ HR's own business
+   rules then apply as in the dashboard.
+4. **A key is a hidden service user with the Owner role.** It can do everything the organization's Owner can do. It is
+   not listed among your people, receives no notifications and cannot sign in. What it does is written in the audit log
+   as `SDK · <key name>`.
+5. **When you regenerate a key, the old secret and every token made with it stop at once.** Revoking a key, or Platform
+   Admin switching the SDK off, also stops it at once.
+
+## Rules you should know
+
+### Security
+
+- **Server side only.** Never put the secret in browser code, a mobile app or a public repository.
+- **Set an IP allow-list.** The domain is sent by your app and can be faked by anyone who has the key; an IP cannot.
+  Behind a load balancer or proxy, EZ HR must be told to trust the proxy (`TRUSTED_PROXIES`), otherwise it sees the
+  proxy's IP. Ask whoever runs EZ HR.
+- **Treat the secret like a database password.** If it leaks: **Regenerate** (or **Revoke**) on the SDK page.
+- **One key per app and environment.** Staging and production should never share a key.
+
+### What a key cannot do
+
+| Not available | Why |
+| --- | --- |
+| `/v1/me/*` (my leave, my payslips, my profile) | A key is the organization, not a person. Use the HR methods instead, for example `leave()->record()` for an employee. |
+| Sign in, passwords, 2FA | The SDK has its own token exchange. |
+| Managing SDK keys | A key cannot create, regenerate or revoke keys. Do that on the SDK page. |
+| Platform Admin | Not part of an organization. |
+
+Calling one of these gives a `ForbiddenException` with the code `sdk_route_not_allowed`.
+
+### Things EZ HR decides for you
+
+The SDK sends what you give it and returns what EZ HR answers. EZ HR keeps all its own rules, so these are normal
+answers and not SDK bugs:
+
+- **Plan limits.** For example, a plan allows a number of companies; going over gives a `ConflictException`.
+- **Approvals.** Payroll, leave, expenses and trips follow the organization's approval workflows. A request is never
+  approved by the person who made it: **a pay run or a request that the key submits must be approved by a person** in
+  the dashboard. The key can decide requests that other people made, because it holds the permission to decide.
+- **Email-based actions need the organization's SMTP settings.** Inviting a person, and asking for an e-sign signature
+  (which needs an invited person), answer `email_not_configured` until SMTP is set up (`security()->email()->save(...)`).
+- **Actions that belong to the person themselves** are not available to a key: recording one's own training progress,
+  or giving performance feedback as an employee (a key has no employee record).
+- **Records that are used cannot be deleted**: a pushed policy keeps its acknowledgement record; a company with people
+  cannot be archived; the default shift cannot be removed. You get a `ConflictException` that says why.
+- **Background work.** Payroll calculation, payslip and bank-file generation, and employee imports run in EZ HR's
+  worker. Start them, then wait or poll (see [Recipes](#recipes)).
+- **Rate limit:** 300 requests a minute for each token.
+
+## What is in the SDK
+
+Every part of EZ HR is an accessor on the `EzHr` facade; some have children (for example
+`EzHr::payroll()->runs()`). The full list of all 261 methods, with the request each one sends, its body fields, query
+parameters and what it returns, is in the **[method reference](docs/REFERENCE.md)**.
+
+| Accessor | What it does | Methods |
+| --- | --- | ---: |
+| `organization()` | Plan and usage, diversity, group people directory, global search, permission catalog | 5 |
+| `companies()` | Companies, `grades()`, `departments()`, `locations()`, org chart | 18 |
+| `employees()` | People of a company and everything on a profile: `bank()`, `compensation()`, `documents()`, emergency contacts, timeline, exit, reactivate, invite | 17 |
+| `users()`, `roles()` | The organization's sign-in users and role permissions | 4 · 5 |
+| `security()` | Security settings (2FA, sessions, IP list) and the organization's SMTP `email()` settings | 6 |
+| `audit()`, `privacy()` | Audit log, privacy (export and erasure) requests | 1 · 3 |
+| `files()`, `imports()` | File upload and download links, bulk employee import | 3 · 6 |
+| `policies()`, `esign()` | Policies and acknowledgements, e-signature requests | 7 · 3 |
+| `announcements()`, `holidays()`, `celebrations()` | Company news, holiday calendars, birthdays and anniversaries | 4 · 4 · 1 |
+| `supportTickets()` | Tickets to EZ HR support | 4 |
+| `approvals()` | The approval inbox, decisions, and `workflows()` per company | 7 |
+| `leave()` | `types()`, `settings()`, `requests()`, record leave, balances, adjustments | 12 |
+| `attendance()` | `shifts()`, `rota()`, daily board, register, records, fixes, geofence rules, remote areas, check-in reviews | 20 |
+| `payroll()` | `settings()`, `runs()` (calculate, submit, finalize, payslips), `adjustments()`, `exports()`, `profile()` | 25 |
+| `expenses()` | Claims, `categories()`, `settings()`, summary | 11 |
+| `travel()` | `trips()`, `claims()`, `zones()`, `daRates()`, `settings()`, live map | 23 |
+| `assets()` | Inventory, assign and return, retire | 9 |
+| `helpdesk()` | `tickets()`, `categories()`, agents, summary, letters | 14 |
+| `recruitment()` | `jobs()`, `candidates()`, `offers()`, summary | 15 |
+| `performance()` | `cycles()`, `reviews()`, `goals()`, `feedback()` | 15 |
+| `training()` | `courses()`, enrollments, progress, summary | 11 |
+| `reports()` | Report library, export, `scheduled()` reports | 8 |
+
+Method names follow the dashboard: `list`, `get`, `create`, `update`, `delete` for plain records, and the action's own
+verb for actions (`submit`, `finalize`, `assign`, `return`, `cancel`, `push`, `publish`).
 
 ## Using it
 
-Every part of EZ HR is an accessor. Path parameters come first, then your data:
+### The shape of a call
+
+```php
+EzHr::accessor()->child()->method(string ...$pathParams, array $bodyOrQuery = [], ?RequestOptions $options = null)
+```
+
+- **Path parameters first**, as strings, in the order they appear in the URL: a company id, then a record id.
+- **Then your data**: `array $body` for create/update/action methods, `array $query` for reads and deletes.
+- Methods return what EZ HR answers, as an array. IDs are UUID strings.
+- **Fields marked `*` or "required"** in the [method reference](docs/REFERENCE.md) must be present. Field names are
+  camelCase, amounts are in minor units (`4500` = 45.00), dates are `YYYY-MM-DD`.
+- Update methods (`PUT`) replace the record: send the whole body, not only the changed field. The reference tells you
+  which fields are required.
 
 ```php
 $company = EzHr::companies()->create([
-    'legalName' => 'Acme Trading LLC', 'country' => 'AE', 'currency' => 'AED', 'timezone' => 'Asia/Dubai',
+    'legalName' => 'Acme Trading LLC', 'country' => 'AE', 'currency' => 'AED',
+    'timezone' => 'Asia/Dubai', 'fyStartMonth' => 1,
 ]);
 $cid = $company['id'];
 
 EzHr::companies()->departments()->create($cid, ['name' => 'Finance']);
+
 $employee = EzHr::employees()->create($cid, [
     'firstName' => 'Sara', 'lastName' => 'Khan', 'workEmail' => 'sara@acme.test', 'joinedOn' => '2026-01-05',
 ]);
 
-EzHr::leave()->record($cid, ['employeeId' => $employee['id'], 'typeId' => $typeId, 'startOn' => '2026-12-14', 'endOn' => '2026-12-15']);
+EzHr::leave()->record($cid, [
+    'employeeId' => $employee['id'], 'typeId' => $typeId, 'startOn' => '2026-12-14', 'endOn' => '2026-12-15',
+]);
 ```
 
-Methods return what EZ HR answers, as arrays. A method's PHPDoc lists its body fields (`name*` is required) and its
-query parameters. EZ HR decides what is allowed, so you get its validation, approvals and audit trail.
+The same methods are available without the facade: inject `EzHr\Laravel\EzHr` into a controller or job.
 
 ### Pages
 
-Long lists are paged. A page is iterable; `all()` walks every page, fetching the next one only when you reach it:
+Long lists are paged. A page is iterable and countable; `all()` walks every page, fetching the next one only when you
+reach it:
 
 ```php
+$page = EzHr::employees()->list($cid, ['status' => 'active', 'limit' => 50]);
+$page->items();        // this page
+$page->nextCursor();   // null on the last page
+
 foreach (EzHr::employees()->list($cid, ['status' => 'active'])->all() as $employee) {
-    // ...
+    // every active employee, page after page
 }
 ```
 
 ### Files
 
 `EzHr::files()->upload($path)` uploads a file and returns it. Wherever EZ HR wants a `fileId`, you can pass a local file
-path, an `SplFileInfo` or an `UploadedFile` instead, and it is uploaded first:
+path, an `SplFileInfo` or an `UploadedFile` instead, and the SDK uploads it first:
 
 ```php
-EzHr::employees()->documents()->add($employeeId, ['kind' => 'Contract', 'name' => 'Contract', 'fileId' => storage_path('app/contract.pdf')]);
-EzHr::expenses()->record($cid, [... 'fileId' => $request->file('receipt')]);
+EzHr::employees()->documents()->add($employeeId, [
+    'kind' => 'Contract', 'name' => 'Employment contract', 'fileId' => storage_path('app/contract.pdf'),
+]);
+EzHr::expenses()->record($cid, [/* ... */ 'fileId' => $request->file('receipt')]);
 ```
 
 Methods that return a file (report exports, the import template) give a `Download`:
 
 ```php
 $csv = EzHr::reports()->export($cid, 'headcount', ['format' => 'csv']);
-$csv->saveTo(storage_path('app'));   // keeps the name EZ HR gave it
+$csv->body;                          // the bytes
+$csv->contentType;                   // text/csv
+$csv->saveTo(storage_path('app'));   // saves it under the name EZ HR gave it, returns the path
 ```
 
 ### Payroll runs
 
-A pay run is calculated in the background. `waitUntil()` polls until it is ready and throws if the calculation fails:
+A pay run is calculated in the background. `waitUntil()` polls until it reaches a status and throws if the calculation
+fails:
 
 ```php
 $run = EzHr::payroll()->runs()->create($cid, ['month' => '2026-11']);
@@ -142,8 +286,9 @@ $run = EzHr::payroll()->runs()->waitUntil($run['id'], ['review'], timeout: 120);
 
 ### Retries and idempotency
 
-GET, PUT and DELETE are retried (twice, with a pause) after a connection error, 429, 502, 503 or 504, and `Retry-After`
-is respected. A POST is retried only when it carries an idempotency key, which EZ HR honours:
+`GET`, `PUT` and `DELETE` are retried (twice, with a pause that grows) after a connection error, 429, 502, 503 or 504,
+and `Retry-After` is respected. A `POST` is retried **only** when it carries an idempotency key, which EZ HR honours, so
+a retry never does the same thing twice:
 
 ```php
 use EzHr\Laravel\Http\RequestOptions;
@@ -151,28 +296,131 @@ use EzHr\Laravel\Http\RequestOptions;
 EzHr::attendance()->setRecord($cid, $body, RequestOptions::idempotencyKey('payroll-sync-2026-11-14'));
 ```
 
-Change the number of retries with `EZHR_RETRIES`. EZ HR allows 300 requests a minute for each token.
-`RequestOptions::ifMatch($etag)` sends `If-Match`; the latest answer's ETag and request id are in
-`EzHr::connector()->lastResponse()`.
+`RequestOptions::idempotencyKey()` without an argument makes a random key. `RequestOptions::ifMatch($etag)` sends
+`If-Match`; `->withTimeout(5)` sets a timeout for one call. The latest answer's ETag and request id are in
+`EzHr::connector()->lastResponse()`. Change the number of retries with `EZHR_RETRIES`.
+
+## Recipes
+
+### Onboard a new hire
+
+```php
+$employee = EzHr::employees()->create($cid, [
+    'firstName' => 'Omar', 'lastName' => 'Saleh', 'workEmail' => 'omar@acme.test', 'joinedOn' => '2026-03-01',
+]);
+$id = $employee['id'];
+
+EzHr::employees()->compensation()->set($id, [
+    'effectiveFrom' => '2026-03-01', 'currency' => 'AED', 'components' => ['basic' => 800000, 'housing' => 200000],
+]);
+EzHr::employees()->bank()->set($id, [
+    'bankName' => 'Emirates NBD', 'holderName' => 'Omar Saleh', 'accountNumber' => 'AE070331234567890123456', 'currency' => 'AED',
+]);
+EzHr::employees()->documents()->add($id, ['kind' => 'Contract', 'name' => 'Contract', 'fileId' => storage_path('app/omar.pdf')]);
+```
+
+### Import many employees from a CSV
+
+```php
+$template = EzHr::imports()->template();             // a Download with the right columns
+$import = EzHr::imports()->create($cid, ['fileId' => storage_path('app/people.csv')]);
+EzHr::imports()->validate($import['id'], ['mapping' => ['First name' => 'firstName', 'Last name' => 'lastName', 'Email' => 'workEmail', 'Joined' => 'joinedOn']]);
+EzHr::imports()->commit($import['id']);              // runs in the background
+// poll EzHr::imports()->get($import['id'])['status'] until it is 'done'
+```
+
+`validate` answers how many rows are ready and lists each row that needs attention; rows with problems are skipped on
+commit and returned in a CSV (`skippedFileId`).
+
+### Run payroll for a month
+
+```php
+$run = EzHr::payroll()->runs()->create($cid, ['month' => '2026-11']);
+$run = EzHr::payroll()->runs()->waitUntil($run['id'], ['review']);
+
+foreach (EzHr::payroll()->runs()->items($run['id'])['data'] as $item) {
+    foreach ($item['flags'] as $flag) {
+        if ($flag['level'] === 'review') {            // flags that need a written reason before approval
+            EzHr::payroll()->runs()->acknowledgeFlag($run['id'], [
+                'employeeId' => $item['employeeId'], 'code' => $flag['code'], 'reason' => 'Checked with the employee',
+            ]);
+        }
+    }
+}
+
+EzHr::payroll()->runs()->submit($run['id']);          // now a person approves it in the dashboard (or via approvals)
+// after approval:
+EzHr::payroll()->runs()->finalize($run['id']);
+// the worker then builds payslips and the bank file; when outputsStatus is 'ready':
+EzHr::payroll()->runs()->publishPayslips($run['id']);
+```
+
+### Record leave and attendance
+
+```php
+EzHr::leave()->record($cid, ['employeeId' => $eid, 'typeId' => $typeId, 'startOn' => '2026-12-14', 'endOn' => '2026-12-15', 'reason' => 'Rest']);
+EzHr::leave()->adjustBalance($eid, ['typeId' => $typeId, 'days' => 3, 'note' => 'Carry over']);
+
+EzHr::attendance()->setRecord($cid, ['employeeId' => $eid, 'day' => '2026-11-10', 'checkIn' => '09:00', 'checkOut' => '18:00']);
+EzHr::attendance()->rota()->apply($cid, ['employeeIds' => [$eid], 'from' => '2026-12-01', 'to' => '2026-12-07', 'pattern' => [$shiftId]]);
+```
+
+### Export a report on a schedule
+
+```php
+$report = EzHr::reports()->export($cid, 'headcount', ['format' => 'xlsx']);
+$report->saveTo(storage_path('app/reports'));
+
+EzHr::reports()->scheduled()->create($cid, [
+    'reportKey' => 'headcount', 'frequency' => 'weekly', 'weekday' => 1, 'atTime' => '08:00',
+    'format' => 'csv', 'recipients' => ['hr@acme.test'],
+]);
+```
+
+### Read the audit log
+
+```php
+foreach (EzHr::audit()->list(['limit' => 100])->all() as $entry) {
+    // $entry['actorName'] is "SDK · Payroll sync" for everything done through a key
+}
+```
+
+### Use it from a queued job
+
+```php
+class SyncPeople implements ShouldQueue
+{
+    public function handle(): void
+    {
+        foreach (EzHr::employees()->list($this->companyId, ['status' => 'active'])->all() as $employee) {
+            // ...
+        }
+    }
+}
+```
+
+Workers share the cached token, so a hundred jobs do not make a hundred token requests.
 
 ## Errors
 
-Everything the package throws extends `EzHr\Laravel\Exceptions\EzHrException`. It has `status()`, `errorCode()` (for
-example `validation_failed`), `fields()` and `requestId()` (quote it to support).
+Everything the package throws extends `EzHr\Laravel\Exceptions\EzHrException`. It has `status()` (HTTP status),
+`errorCode()` (for example `validation_failed`), `fields()` (field => message) and `requestId()` (quote it to support).
 
 | Exception | When |
 | --- | --- |
 | `AuthenticationException` | The key or secret is wrong, revoked or regenerated. Check `.env`. |
 | `SdkDisabledException` | Platform Admin has not turned the SDK on for your organization (or turned it off). |
-| `ForbiddenException` | Refused: IP not allowed (`sdk_ip_not_allowed`), domain mismatch (`sdk_domain_mismatch`), a route a key cannot use (`sdk_route_not_allowed`), or a permission. |
-| `NotFoundException` | The record does not exist. |
-| `ConflictException` | The record is in the wrong state or changed (409, 412). |
+| `ForbiddenException` | Refused: IP not allowed (`sdk_ip_not_allowed`), domain mismatch (`sdk_domain_mismatch`), a route a key cannot use (`sdk_route_not_allowed`), or a missing permission. |
+| `NotFoundException` | The record does not exist (or is not in your organization). |
+| `ConflictException` | The record is in the wrong state, a rule blocks it, or it changed (409, 412). The message says why. |
 | `ValidationException` | 422. `fields()` says what is wrong, for example `['name' => 'Enter a name.']`. |
 | `RateLimitException` | 429. `retryAfter()` is the number of seconds to wait. |
 | `ServerException` | EZ HR failed (5xx), including maintenance. |
 | `ConnectionException` | No answer: network, DNS or timeout. |
 
 ```php
+use EzHr\Laravel\Exceptions\ValidationException;
+
 try {
     EzHr::companies()->departments()->create($cid, []);
 } catch (ValidationException $e) {
@@ -180,10 +428,34 @@ try {
 }
 ```
 
+## Troubleshooting
+
+| You see | Cause | Fix |
+| --- | --- | --- |
+| `EZHR_CLIENT_KEY is not set` (or another `EZHR_*`) | A setting is missing | Add it to `.env`; run `php artisan config:clear`. |
+| `AuthenticationException`, code `invalid_client` | Wrong client key or secret, a revoked key, or the secret was regenerated | Copy the keys again from the SDK page; regenerate if the secret is lost. |
+| `SdkDisabledException`, code `sdk_disabled` | The SDK is off for your organization | Ask EZ HR to enable it (button on the SDK page). |
+| `ForbiddenException`, `sdk_ip_not_allowed` | Your server's IP is not on the key's allow-list | Add the server's public IP to the key, or clear the list. Behind a proxy EZ HR must trust it (`TRUSTED_PROXIES`). |
+| `ForbiddenException`, `sdk_domain_mismatch` | `APP_URL`'s host is not the key's domain | Fix `APP_URL`, set `EZHR_APP_HOST`, or edit the key's domain. |
+| `ForbiddenException`, `sdk_route_not_allowed` | You called a route a key cannot use (`/me`, auth, platform, keys) | Use the HR methods instead; see [What a key cannot do](#what-a-key-cannot-do). |
+| `ConflictException`, `email_not_configured` | The action sends an email and the organization has no SMTP settings | Save them with `security()->email()->save(...)` (or in the dashboard). |
+| `ConflictException` about a plan limit | The plan allows no more of that | Upgrade the plan or remove something. |
+| `ValidationException` | A field is missing or wrong | Read `$e->fields()`; check the [method reference](docs/REFERENCE.md) for the required fields. |
+| `NotFoundException` for something that exists | It belongs to another organization, or the id is wrong | Check the id and which organization your key belongs to. |
+| `RateLimitException` | More than 300 requests a minute | Wait `retryAfter()` seconds; batch or slow the loop. |
+| `ConnectionException` | EZ HR cannot be reached | Check `EZHR_BASE_URL`, DNS, firewall and timeouts (`EZHR_TIMEOUT`). |
+| A job times out waiting for payroll | The worker is busy or stopped | Raise `timeout:` in `waitUntil()`; ask whoever runs EZ HR to check the worker. |
+
+Always quote `$e->requestId()` when you ask EZ HR support for help.
+
 ## Logging
 
 Two events fire around every request: `EzHr\Laravel\Events\RequestSending` and `ResponseReceived` (method, path, status,
-milliseconds, request id). They never carry a body or a token.
+milliseconds, request id). They never carry a body or a token, so they are safe to log:
+
+```php
+Event::listen(ResponseReceived::class, fn ($e) => Log::info("EZ HR {$e->method} {$e->path} {$e->status} {$e->milliseconds}ms"));
+```
 
 ## Testing your code
 
@@ -206,14 +478,28 @@ A call you did not fake answers `404 not_faked` and names the route, so a forgot
 
 ## Configuration
 
-`php artisan vendor:publish --tag=ezhr-config` copies `config/ezhr.php`. The settings: `base_url`, `client_key`,
-`secret_key`, `app_host` (default: the host of `APP_URL`), `timeout`, `connect_timeout`, `retries`, `cache_store`,
-`cache_prefix`, `user_agent_suffix`. Each has an `EZHR_*` environment variable.
+`php artisan vendor:publish --tag=ezhr-config` copies `config/ezhr.php`.
 
-## Versioning and changes
+| Setting | Environment variable | Default | Meaning |
+| --- | --- | --- | --- |
+| `base_url` | `EZHR_BASE_URL` | none | Address of EZ HR, no trailing slash. **Required.** |
+| `client_key` | `EZHR_CLIENT_KEY` | none | From the SDK page. **Required.** |
+| `secret_key` | `EZHR_SECRET_KEY` | none | From the SDK page. **Required.** |
+| `app_host` | `EZHR_APP_HOST` | host of `APP_URL` | Sent to EZ HR and compared with the key's domain. |
+| `timeout` | `EZHR_TIMEOUT` | 30 | Seconds for a whole request. |
+| `connect_timeout` | `EZHR_CONNECT_TIMEOUT` | 10 | Seconds to connect. |
+| `retries` | `EZHR_RETRIES` | 2 | Retries for safe requests. |
+| `cache_store` | `EZHR_CACHE_STORE` | default store | Where the 15-minute token is kept. Use a store shared by all your servers and workers (Redis), not `array`. |
+| `cache_prefix` | `EZHR_CACHE_PREFIX` | `ezhr` | Prefix for the cache keys. |
+| `user_agent_suffix` | `EZHR_USER_AGENT_SUFFIX` | none | Added to the User-Agent. |
 
-Semantic versioning: a new EZ HR operation is a minor release, a changed method signature is a major one.
-See [CHANGELOG.md](CHANGELOG.md).
+Commands: `php artisan ezhr:install` (publish config, print `.env` lines) and `php artisan ezhr:test-connection`.
+
+## Versioning and updates
+
+Semantic versioning: a new EZ HR operation is a minor release, a changed method signature is a major one. Read
+[CHANGELOG.md](CHANGELOG.md) before a major update. `composer update ezhr/laravel-sdk` installs the newest release
+allowed by your constraint (`^1.0` means any 1.x).
 
 ## License
 
