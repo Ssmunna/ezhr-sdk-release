@@ -4892,6 +4892,71 @@ paths:
         '401': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
         '409': { $ref: '#/components/responses/Error' }
+  /v1/partner/tenants/{externalId}/token:
+    parameters: [{ name: externalId, in: path, required: true, schema: { type: string } }]
+    post:
+      tags: [Partner]
+      operationId: partnerTenantToken
+      summary: A 15 minute token that acts as the tenant (system work)
+      description: "Acts as the tenant's Owner service user, so every organization operation of the SDK works with the owner's permissions. It cannot use `/v1/me/*`, sign-in routes, key pages or the partner API (403 `sdk_route_not_allowed`). A person's own work uses the user token. 409 `tenant_not_ready` while the tenant is being made, 423 `organization_suspended` when it is suspended."
+      security: [{ partnerAuth: [] }]
+      responses:
+        '200': { description: Token, content: { application/json: { schema: { $ref: '#/components/schemas/PartnerActToken' } } } }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '423': { $ref: '#/components/responses/Error' }
+  /v1/partner/tenants/{externalId}/users/{userExternalId}:
+    parameters: [{ name: externalId, in: path, required: true, schema: { type: string } }, { name: userExternalId, in: path, required: true, schema: { type: string } }]
+    put:
+      tags: [Partner]
+      operationId: linkPartnerUser
+      summary: Link a person of the SaaS to a user of the tenant
+      description: "Every employee of a partner tenant already has a managed user (a sign-in side with no password); `employeeId` links the SaaS user to it. Without `employeeId` the person has no employee record, for example an HR admin, and needs `name` and `roleKeys`. `roleKeys` and `companyIds` set the roles (they are the person's permissions: EZ HR enforces them on their token). Linking again updates name and roles and re-activates an unlinked user. 201 when new. 409 `employee_has_account` (the employee has a normal sign-in account), 409 `user_linked_elsewhere`."
+      security: [{ partnerAuth: [] }]
+      requestBody:
+        content: { application/json: { schema: { $ref: '#/components/schemas/PartnerUserInput' } } }
+      responses:
+        '200': { description: Updated, content: { application/json: { schema: { $ref: '#/components/schemas/PartnerUser' } } } }
+        '201': { description: Linked, content: { application/json: { schema: { $ref: '#/components/schemas/PartnerUser' } } } }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+    get:
+      tags: [Partner]
+      operationId: getPartnerUser
+      summary: One linked user
+      security: [{ partnerAuth: [] }]
+      responses:
+        '200': { description: User, content: { application/json: { schema: { $ref: '#/components/schemas/PartnerUser' } } } }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+    delete:
+      tags: [Partner]
+      operationId: unlinkPartnerUser
+      summary: End a person's access
+      description: "The user is disabled and its live tokens stop on their next request. Records stay; linking the same id again brings the access back."
+      security: [{ partnerAuth: [] }]
+      responses:
+        '204': { description: Unlinked }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /v1/partner/tenants/{externalId}/users/{userExternalId}/token:
+    parameters: [{ name: externalId, in: path, required: true, schema: { type: string } }, { name: userExternalId, in: path, required: true, schema: { type: string } }]
+    post:
+      tags: [Partner]
+      operationId: partnerUserToken
+      summary: A 15 minute token that acts as one person
+      description: "The person's own roles, company scope and approvals apply, and `/v1/me/*` works (except the sign-in and device routes: password, 2FA, sessions, push tokens). It never carries more than the person's roles. The partner is trusted to have signed the person in. 403 `user_disabled` after an unlink."
+      security: [{ partnerAuth: [] }]
+      responses:
+        '200': { description: Token, content: { application/json: { schema: { $ref: '#/components/schemas/PartnerActToken' } } } }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '423': { $ref: '#/components/responses/Error' }
 components:
   securitySchemes:
     bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
@@ -4902,6 +4967,30 @@ components:
       description: Error
       content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
   schemas:
+    PartnerActToken:
+      type: object
+      properties:
+        accessToken: { type: string }
+        tokenType: { type: string }
+        expiresIn: { type: integer }
+        tenant: { type: object, properties: { id: { type: string, format: uuid }, externalId: { type: string } } }
+        userId: { type: string, format: uuid, description: 'Only on a user token.' }
+    PartnerUserInput:
+      type: object
+      properties:
+        employeeId: { type: string, format: uuid, description: 'The employee this person is. Leave out for a person with no employee record.' }
+        name: { type: string, description: 'Needed without employeeId.' }
+        roleKeys: { type: array, items: { type: string }, description: 'Needed without employeeId. With it, leave out to keep the roles.' }
+        companyIds: { type: array, items: { type: string, format: uuid }, description: 'The stores the roles apply to.' }
+    PartnerUser:
+      type: object
+      properties:
+        externalId: { type: string }
+        id: { type: string, format: uuid }
+        employeeId: { type: string, format: uuid, nullable: true }
+        name: { type: string }
+        roleKeys: { type: array, items: { type: string } }
+        status: { type: string, enum: [active, disabled] }
     PartnerTokenRequest:
       type: object
       required: [partnerKey, secretKey]
