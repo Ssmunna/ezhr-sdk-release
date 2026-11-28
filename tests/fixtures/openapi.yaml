@@ -15,6 +15,7 @@ tags:
   - name: Me
   - name: Organization
   - name: SDK
+  - name: Partner
   - name: Platform
   - name: Health
   - name: Files
@@ -4769,15 +4770,184 @@ paths:
         '422': { $ref: '#/components/responses/Error' }
         '409': { $ref: '#/components/responses/Error' }
 
+  /v1/partner/token:
+    post:
+      tags: [Partner]
+      operationId: partnerToken
+      summary: Swap a partner key and secret key for a 15 minute token
+      description: "For a SaaS application that signs up its own tenants. No sign-in. The token works on `/v1/partner/*` only. Errors: 401 `invalid_client` (unknown key, wrong secret and revoked key look the same), 403 `partner_suspended`, 403 `partner_ip_not_allowed`, 429 `too_many_attempts`."
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/PartnerTokenRequest' } } }
+      responses:
+        '200': { description: Token, content: { application/json: { schema: { $ref: '#/components/schemas/PartnerToken' } } } }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+  /v1/partner/tenants:
+    get:
+      tags: [Partner]
+      operationId: listPartnerTenants
+      summary: The partner's tenants, newest first
+      security: [{ partnerAuth: [] }]
+      parameters:
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200 } }
+        - { name: cursor, in: query, schema: { type: string } }
+      responses:
+        '200': { description: A page, content: { application/json: { schema: { type: object, required: [data], properties: { data: { type: array, items: { $ref: '#/components/schemas/PartnerTenant' } }, nextCursor: { type: string } } } } } }
+        '401': { $ref: '#/components/responses/Error' }
+    post:
+      tags: [Partner]
+      operationId: createPartnerTenant
+      summary: Create a tenant (an organization) with its first store
+      description: "Answers 202 and creates the organization in the background: poll `GET /v1/partner/tenants/{externalId}` until `status` is `active`. The partner's `externalId` is the idempotency key: the same id again answers 200 with the tenant that exists. A tenant has no human owner and no owner mail is sent. Errors: 409 `partner_quota` (tenant limit reached), 403 `partner_suspended`, 422 with the field names (`store.currency` and so on)."
+      security: [{ partnerAuth: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/PartnerTenantInput' } } }
+      responses:
+        '200': { description: The tenant already existed, content: { application/json: { schema: { $ref: '#/components/schemas/PartnerTenant' } } } }
+        '202': { description: Accepted, content: { application/json: { schema: { $ref: '#/components/schemas/PartnerTenant' } } } }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /v1/partner/tenants/{externalId}:
+    parameters: [{ name: externalId, in: path, required: true, schema: { type: string } }]
+    get:
+      tags: [Partner]
+      operationId: getPartnerTenant
+      summary: One tenant and its status
+      description: "`status` is `provisioning`, `active`, `failed` (see `error`), `suspended` or `deleting`. A tenant of another partner is 404."
+      security: [{ partnerAuth: [] }]
+      responses:
+        '200': { description: Tenant, content: { application/json: { schema: { $ref: '#/components/schemas/PartnerTenant' } } } }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+    put:
+      tags: [Partner]
+      operationId: updatePartnerTenant
+      summary: Rename a tenant
+      security: [{ partnerAuth: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [name], properties: { name: { type: string, minLength: 1, maxLength: 100 } } } } }
+      responses:
+        '200': { description: Tenant, content: { application/json: { schema: { $ref: '#/components/schemas/PartnerTenant' } } } }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /v1/partner/tenants/{externalId}/suspend:
+    parameters: [{ name: externalId, in: path, required: true, schema: { type: string } }]
+    post:
+      tags: [Partner]
+      operationId: suspendPartnerTenant
+      summary: Suspend a tenant
+      description: "Every token of the tenant stops at once. Optional `reason`."
+      security: [{ partnerAuth: [] }]
+      requestBody:
+        content: { application/json: { schema: { type: object, properties: { reason: { type: string } } } } }
+      responses:
+        '200': { description: Tenant, content: { application/json: { schema: { $ref: '#/components/schemas/PartnerTenant' } } } }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+  /v1/partner/tenants/{externalId}/resume:
+    parameters: [{ name: externalId, in: path, required: true, schema: { type: string } }]
+    post:
+      tags: [Partner]
+      operationId: resumePartnerTenant
+      summary: Resume a tenant the partner suspended
+      description: "A tenant that EZ HR suspended stays suspended (409 `suspended_by_platform`)."
+      security: [{ partnerAuth: [] }]
+      responses:
+        '200': { description: Tenant, content: { application/json: { schema: { $ref: '#/components/schemas/PartnerTenant' } } } }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+  /v1/partner/tenants/{externalId}/delete:
+    parameters: [{ name: externalId, in: path, required: true, schema: { type: string } }]
+    post:
+      tags: [Partner]
+      operationId: deletePartnerTenant
+      summary: Ask for a tenant to be deleted
+      description: "Follows the platform's deletion flow: the tenant is blocked at once and its database is destroyed after the waiting period. Optional `reason`."
+      security: [{ partnerAuth: [] }]
+      requestBody:
+        content: { application/json: { schema: { type: object, properties: { reason: { type: string } } } } }
+      responses:
+        '202': { description: Accepted, content: { application/json: { schema: { $ref: '#/components/schemas/PartnerTenant' } } } }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+  /v1/partner/tenants/{externalId}/retry:
+    parameters: [{ name: externalId, in: path, required: true, schema: { type: string } }]
+    post:
+      tags: [Partner]
+      operationId: retryPartnerTenant
+      summary: Try again to create a tenant whose creation failed
+      security: [{ partnerAuth: [] }]
+      responses:
+        '202': { description: Accepted, content: { application/json: { schema: { $ref: '#/components/schemas/PartnerTenant' } } } }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
 components:
   securitySchemes:
     bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
+    partnerAuth: { type: http, scheme: bearer, bearerFormat: JWT, description: "A token from POST /v1/partner/token (a partner key managing its tenants)" }
     sdkAuth: { type: http, scheme: bearer, bearerFormat: JWT, description: "A token from POST /v1/sdk/token (an SDK key acting as the organization)" }
   responses:
     Error:
       description: Error
       content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
   schemas:
+    PartnerTokenRequest:
+      type: object
+      required: [partnerKey, secretKey]
+      properties:
+        partnerKey: { type: string, description: 'Starts with ezp_.' }
+        secretKey: { type: string, description: 'Starts with ezps_.' }
+    PartnerToken:
+      type: object
+      properties:
+        accessToken: { type: string }
+        tokenType: { type: string }
+        expiresIn: { type: integer }
+        partner: { type: object, properties: { id: { type: string, format: uuid }, name: { type: string } } }
+    PartnerStoreInput:
+      type: object
+      required: [externalId, legalName, currency, timezone, fyStartMonth]
+      properties:
+        externalId: { type: string, description: 'The partner''s own id of the store (1 to 100 of letters, digits . _ : -).' }
+        legalName: { type: string }
+        shortName: { type: string }
+        city: { type: string }
+        country: { type: string, description: 'Defaults to the tenant country.' }
+        currency: { type: string }
+        timezone: { type: string }
+        fyStartMonth: { type: integer, minimum: 1, maximum: 12 }
+    PartnerTenantInput:
+      type: object
+      required: [externalId, name, country, store]
+      properties:
+        externalId: { type: string, description: 'The partner''s own id of the tenant. It is the idempotency key.' }
+        name: { type: string, minLength: 1, maxLength: 100 }
+        country: { type: string, description: 'Two-letter code, for example AE.' }
+        plan: { type: string, description: 'Only the partner''s own plan is allowed; leave it out.' }
+        store: { $ref: '#/components/schemas/PartnerStoreInput' }
+    PartnerTenant:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        externalId: { type: string }
+        name: { type: string }
+        status: { type: string, enum: [provisioning, active, failed, suspended, deleting] }
+        error: { type: string, description: 'Why creation failed, when status is failed.' }
+        planId: { type: string }
+        country: { type: string }
+        companies: { type: integer, description: 'Active stores. Filled when the tenant is active.' }
+        createdAt: { type: string, format: date-time }
     ErrorEnvelope:
       type: object
       required: [error]
