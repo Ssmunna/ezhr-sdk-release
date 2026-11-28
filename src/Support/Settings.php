@@ -20,6 +20,9 @@ final class Settings
         public readonly ?string $cacheStore = null,
         public readonly string $cachePrefix = 'ezhr',
         public readonly ?string $userAgentSuffix = null,
+        public readonly ?string $partnerKey = null,
+        public readonly ?string $partnerSecret = null,
+        public readonly ?string $webhookSecret = null,
     ) {}
 
     /**
@@ -40,6 +43,9 @@ final class Settings
             cacheStore: self::str($c['cache_store'] ?? null),
             cachePrefix: self::str($c['cache_prefix'] ?? null) ?? 'ezhr',
             userAgentSuffix: self::str($c['user_agent_suffix'] ?? null),
+            partnerKey: self::str($c['partner_key'] ?? null),
+            partnerSecret: self::str($c['partner_secret'] ?? null),
+            webhookSecret: self::str($c['webhook_secret'] ?? null),
         );
     }
 
@@ -62,6 +68,22 @@ final class Settings
         }
         if ($this->appHost === null) {
             throw new EzHrException('EZ HR is not configured: the app host is unknown. Set APP_URL, or EZHR_APP_HOST in your .env file.');
+        }
+
+        return $this;
+    }
+
+    /** @throws EzHrException when a partner cannot work without something */
+    public function validatedPartner(): self
+    {
+        foreach ([
+            'EZHR_BASE_URL' => $this->baseUrl,
+            'EZHR_PARTNER_KEY' => $this->partnerKey,
+            'EZHR_PARTNER_SECRET' => $this->partnerSecret,
+        ] as $env => $value) {
+            if ($value === null) {
+                throw new EzHrException("EZ HR is not configured for a partner: set {$env} in your .env file (see config/ezhr.php).");
+            }
         }
 
         return $this;

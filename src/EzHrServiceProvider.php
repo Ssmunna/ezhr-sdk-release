@@ -6,6 +6,7 @@ use EzHr\Laravel\Auth\TokenManager;
 use EzHr\Laravel\Console\InstallCommand;
 use EzHr\Laravel\Console\TestConnectionCommand;
 use EzHr\Laravel\Http\Connector;
+use EzHr\Laravel\Partner\Contexts;
 use EzHr\Laravel\Support\FileUploader;
 use EzHr\Laravel\Support\Settings;
 use Illuminate\Contracts\Cache\Factory as CacheFactory;
@@ -32,7 +33,8 @@ class EzHrServiceProvider extends ServiceProvider
             $app->make(Http::class), $app->make(Settings::class), $app->make(TokenManager::class), $app->make(Dispatcher::class),
         ));
         $this->app->singleton(FileUploader::class, fn ($app) => new FileUploader($app->make(Connector::class), $app->make(Http::class), $app->make(Settings::class)));
-        $this->app->singleton(EzHr::class, fn ($app) => new EzHr($app->make(Connector::class), $app->make(FileUploader::class)));
+        $this->app->singleton(Contexts::class, fn ($app) => new Contexts($app->make(Http::class), $app->make(CacheFactory::class), $app->make(Settings::class), $app->make(Dispatcher::class), self::VERSION));
+        $this->app->singleton(EzHr::class, fn ($app) => new EzHr($app->make(Connector::class), $app->make(FileUploader::class), $app->make(Contexts::class)));
         $this->app->alias(EzHr::class, 'ezhr');
     }
 

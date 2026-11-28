@@ -15,10 +15,18 @@ use Symfony\Component\Yaml\Yaml;
  */
 class CoverageTest extends TestCase
 {
-    public const EXPECTED = 261;
+    /** 261 organization operations, 57 employee self-service operations (`me()`), 17 partner operations (`partner()`). */
+    public const EXPECTED = 335;
 
     /** Out of scope: not tenant level, not the SDK's job, or the SDK's own plumbing. */
-    private const EXCLUDED = ['/v1/me', '/v1/auth', '/v1/platform', '/v1/webhooks', '/v1/org/sdk', '/v1/sdk', '/healthz', '/readyz'];
+    private const EXCLUDED = ['/v1/auth', '/v1/platform', '/v1/webhooks', '/v1/org/sdk', '/v1/sdk', '/healthz', '/readyz'];
+
+    /** Sign-in and device routes: a person the partner signs in has no password, 2FA, session list or push device. */
+    private const ME_OUT = ['POST /v1/me/password', 'POST /v1/me/2fa/setup', 'POST /v1/me/2fa/enable', 'POST /v1/me/2fa/disable', 'POST /v1/me/2fa/backup-codes',
+        'GET /v1/me/sessions', 'DELETE /v1/me/sessions/{id}', 'PUT /v1/me/devices/push-token', 'POST /v1/me/devices/push-token/remove'];
+
+    /** The package makes these token exchanges itself. */
+    private const PARTNER_OUT = ['POST /v1/partner/token', 'POST /v1/partner/tenants/{externalId}/token', 'POST /v1/partner/tenants/{externalId}/users/{userExternalId}/token'];
 
     /**
      * @return array<string, array{tag: string}> "METHOD /path" => info
@@ -32,8 +40,9 @@ class CoverageTest extends TestCase
                 continue;
             }
             foreach (['get', 'post', 'put', 'patch', 'delete'] as $m) {
-                if (isset($item[$m])) {
-                    $ops[strtoupper($m).' '.$path] = ['tag' => $item[$m]['tags'][0] ?? '?'];
+                $route = strtoupper($m).' '.$path;
+                if (isset($item[$m]) && ! in_array($route, [...self::ME_OUT, ...self::PARTNER_OUT], true)) {
+                    $ops[$route] = ['tag' => $item[$m]['tags'][0] ?? '?'];
                 }
             }
         }
@@ -84,7 +93,10 @@ class CoverageTest extends TestCase
 
     public function test_the_spec_snapshot_has_the_expected_operations(): void
     {
-        $this->assertCount(self::EXPECTED, $this->operations(), 'The OpenAPI file changed: run bin/sync-spec, then add or remove SDK methods and update sdk/COVERAGE.md.');
+        $ops = array_keys($this->operations());
+        $this->assertCount(self::EXPECTED, $ops, 'The OpenAPI file changed: run bin/sync-spec, then add or remove SDK methods and update sdk/COVERAGE.md.');
+        $this->assertCount(57, array_filter($ops, fn ($r) => str_contains($r, ' /v1/me')), 'employee self-service');
+        $this->assertCount(17, array_filter($ops, fn ($r) => str_contains($r, ' /v1/partner')), 'partner');
     }
 
     public function test_no_method_names_an_operation_that_does_not_exist_and_none_is_used_twice(): void

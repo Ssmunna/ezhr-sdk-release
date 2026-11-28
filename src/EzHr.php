@@ -2,7 +2,10 @@
 
 namespace EzHr\Laravel;
 
+use EzHr\Laravel\Exceptions\EzHrException;
 use EzHr\Laravel\Http\Connector;
+use EzHr\Laravel\Partner\Contexts;
+use EzHr\Laravel\Partner\Webhooks;
 use EzHr\Laravel\Support\FileUploader;
 
 /**
@@ -14,7 +17,76 @@ class EzHr
     /** @var array<string, object> */
     private array $resources = [];
 
-    public function __construct(private readonly Connector $connector, private readonly FileUploader $uploader) {}
+    /**
+     * @param  ?Contexts  $contexts  builds the partner, tenant and user clients (null when the client is made by hand)
+     * @param  ?string  $tenant  the partner's id of the tenant this client acts in
+     * @param  ?string  $user  the partner's id of the person this client acts as
+     */
+    public function __construct(
+        private readonly Connector $connector,
+        private readonly FileUploader $uploader,
+        private readonly ?Contexts $contexts = null,
+        private readonly ?string $tenant = null,
+        private readonly ?string $user = null,
+    ) {}
+
+    // ---- partners: the SaaS that signs up its own tenants (see the README, "Partner") ------------------------------
+
+    /**
+     * The partner API: your tenants, the people linked to them and your webhook. Needs EZHR_PARTNER_KEY and EZHR_PARTNER_SECRET.
+     */
+    public function partner(): Resources\Partner
+    {
+        $c = $this->contexts();
+
+        return $this->resource(Resources\Partner::class, fn () => new Resources\Partner($c->partnerConnector(), $c->partnerUploader()));
+    }
+
+    /**
+     * The whole organization API of one of your tenants, as its Owner, for system work (sync jobs, admin tools).
+     * Everything `EzHr::` offers works on it, except `me()`: use asUser() for a person's own work.
+     */
+    public function forTenant(string $tenant): self
+    {
+        return $this->contexts()->tenant($tenant);
+    }
+
+    /**
+     * One person of the tenant: their own roles, scope and approvals apply, and `me()` is their own data. Call it on
+     * `forTenant()`. The user id is the one you gave to `partner()->users()->link()`.
+     */
+    public function asUser(string $user): self
+    {
+        if ($this->tenant === null) {
+            throw new EzHrException('Choose the tenant first: EzHr::forTenant($tenant)->asUser($user).');
+        }
+
+        return $this->contexts()->user($this->tenant, $user);
+    }
+
+    /**
+     * The signed-in person's own part of EZ HR: leave, payslips, attendance, expenses and the rest of the employee
+     * self-service. Only for a client made with asUser().
+     */
+    public function me(): Resources\Me
+    {
+        if ($this->user === null) {
+            throw new EzHrException('me() is a person\'s own data. Use EzHr::forTenant($tenant)->asUser($user)->me(), or the organization methods for system work.');
+        }
+
+        return $this->resource(Resources\Me::class, fn () => new Resources\Me($this->connector, $this->uploader));
+    }
+
+    /** Checks that a webhook came from EZ HR and reads it: EzHr::webhooks()->verify($request). */
+    public function webhooks(): Webhooks
+    {
+        return new Webhooks($this->contexts()->settings());
+    }
+
+    private function contexts(): Contexts
+    {
+        return $this->contexts ?? throw new EzHrException('Partner features are not set up on this client. Resolve it from the container: app(EzHr::class).');
+    }
 
     /** The HTTP layer, for the status, ETag and request id of the latest answer: ->connector()->lastResponse(). */
     public function connector(): Connector

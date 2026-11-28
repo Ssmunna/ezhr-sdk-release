@@ -3,7 +3,7 @@
 namespace EzHr\Laravel\Http;
 
 use Closure;
-use EzHr\Laravel\Auth\TokenManager;
+use EzHr\Laravel\Auth\TokenSource;
 use EzHr\Laravel\Events\RequestSending;
 use EzHr\Laravel\Events\ResponseReceived;
 use EzHr\Laravel\Exceptions\ConnectionException;
@@ -31,7 +31,7 @@ class Connector
     public function __construct(
         private readonly Http $http,
         private readonly Settings $settings,
-        private readonly TokenManager $tokens,
+        private readonly TokenSource $tokens,
         private readonly ?Dispatcher $events = null,
         ?Closure $sleeper = null,
     ) {
@@ -58,7 +58,7 @@ class Connector
     public function request(string $method, string $path, array $query = [], ?array $body = null, ?RequestOptions $options = null): array|Download
     {
         $method = strtoupper($method);
-        $settings = $this->settings->validated();
+        $settings = $this->tokens->validated();
         $refreshed = false;
         $attempt = 0;
 

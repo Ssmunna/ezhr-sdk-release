@@ -9,7 +9,12 @@ use Illuminate\Support\Facades\Facade;
 
 /**
  * @method static \EzHr\Laravel\Http\Connector connector()
- *                                                         <generated:methods>
+ * @method static \EzHr\Laravel\Resources\Partner partner()
+ * @method static \EzHr\Laravel\EzHr forTenant(string $tenant)
+ * @method static \EzHr\Laravel\EzHr asUser(string $user)
+ * @method static \EzHr\Laravel\Resources\Me me()
+ * @method static \EzHr\Laravel\Partner\Webhooks webhooks()
+ *                                                          <generated:methods>
  * @method static \EzHr\Laravel\Resources\Announcements announcements()
  * @method static \EzHr\Laravel\Resources\Audit audit()
  * @method static \EzHr\Laravel\Resources\Celebrations celebrations()

@@ -2,7 +2,7 @@
 
 Run your EZ HR organization from your own Laravel app. People, leave, attendance, payroll, expenses, travel, assets,
 helpdesk, recruitment, performance, training, reports and more: **261 methods, one for every organization-level
-operation** of the EZ HR web app. The SDK goes through the same backend and the same rules as the dashboard, so
+operation** of the EZ HR web app (and, for a SaaS with many tenants, the employee self-service and partner methods: [Partners](#partners-a-saas-with-many-tenants)). The SDK goes through the same backend and the same rules as the dashboard, so
 validation, approvals, limits and the audit trail all behave the same.
 
 ```php
@@ -14,7 +14,7 @@ $run = EzHr::payroll()->runs()->waitUntil($run['id']);   // the calculation runs
 ```
 
 **Contents:** [Quick start](#quick-start) · [How it works](#how-it-works) · [Rules you should know](#rules-you-should-know) ·
-[What is in the SDK](#what-is-in-the-sdk) · [Using it](#using-it) · [Recipes](#recipes) · [Errors](#errors) ·
+[What is in the SDK](#what-is-in-the-sdk) · [Using it](#using-it) · [Recipes](#recipes) · [Partners](#partners-a-saas-with-many-tenants) · [Errors](#errors) ·
 [Troubleshooting](#troubleshooting) · [Testing](#testing-your-code) · [Configuration](#configuration) ·
 [Method reference](docs/REFERENCE.md)
 
@@ -145,7 +145,7 @@ Your Laravel app ──(token)────────────────�
 
 | Not available | Why |
 | --- | --- |
-| `/v1/me/*` (my leave, my payslips, my profile) | A key is the organization, not a person. Use the HR methods instead, for example `leave()->record()` for an employee. |
+| `/v1/me/*` (my leave, my payslips, my profile) | A key is the organization, not a person. Use the HR methods instead, for example `leave()->record()` for an employee. A SaaS partner reaches `/me` as a person: see [Partners](#partners-a-saas-with-many-tenants). |
 | Sign in, passwords, 2FA | The SDK has its own token exchange. |
 | Managing SDK keys | A key cannot create, regenerate or revoke keys. Do that on the SDK page. |
 | Platform Admin | Not part of an organization. |
@@ -174,7 +174,7 @@ answers and not SDK bugs:
 ## What is in the SDK
 
 Every part of EZ HR is an accessor on the `EzHr` facade; some have children (for example
-`EzHr::payroll()->runs()`). The full list of all 261 methods, with the request each one sends, its body fields, query
+`EzHr::payroll()->runs()`). The full list of all 335 methods (261 organization, 57 self-service, 17 partner), with the request each one sends, its body fields, query
 parameters and what it returns, is in the **[method reference](docs/REFERENCE.md)**.
 
 | Accessor | What it does | Methods |
@@ -404,6 +404,171 @@ class SyncPeople implements ShouldQueue
 
 Workers share the cached token, so a hundred jobs do not make a hundred token requests.
 
+## Partners: a SaaS with many tenants
+
+This is for a **SaaS application whose own customers (tenants) each get their own EZ HR organization**, and whose people
+(HR admins, managers, employees) use only the SaaS: they never see an EZ HR login page. A partner has **one key, made
+once by EZ HR**. There is no key to create per tenant and nobody to switch the SDK on.
+
+| In your SaaS | In EZ HR |
+| --- | --- |
+| The partner (your app) | A partner, with one key and secret |
+| A tenant | An **organization**, with its own database |
+| A store or branch of a tenant | A **company** of that organization |
+| A person who signs in to your app | A **managed user** (no password, cannot sign in to EZ HR) |
+
+Everything above [Using it](#using-it) still applies: the same 261 methods, the same rules. A partner only adds how
+you sign in and **who is acting**.
+
+### Get the partner key
+
+EZ HR Platform Admin makes your partner (name, tenant limit, plan) and a key. A partner key **needs an IP allow-list**:
+it reaches every one of your tenants, so it only works from your servers. The secret is shown once.
+
+```dotenv
+EZHR_BASE_URL=https://your-ezhr-address
+EZHR_PARTNER_KEY=ezp_...
+EZHR_PARTNER_SECRET=ezps_...
+EZHR_WEBHOOK_SECRET=whsec_...    # see "Webhooks"
+```
+
+A partner holds up to two active keys, so you can rotate a secret without downtime: add the new key, deploy it, then
+revoke the old one.
+
+### Three ways to act
+
+```php
+use EzHr\Laravel\Facades\EzHr;
+
+EzHr::partner()->tenants()->list();                 // 1. as the partner: create and manage tenants
+EzHr::forTenant('T-42')->employees()->list($cid);   // 2. as one tenant (its Owner): system work, the 261 methods
+EzHr::forTenant('T-42')->asUser('u-9')->me()->leave()->apply([...]);  // 3. as one person: their own roles, and /me
+```
+
+The ids (`T-42`, `u-9`) are **your own ids**. EZ HR remembers them, so you never store EZ HR ids unless you want to.
+Tokens (15 minutes) are asked for, cached and renewed for you, one per tenant and one per person, and shared by all
+your queue workers.
+
+### Sign a tenant up
+
+```php
+$tenant = EzHr::partner()->tenants()->create([
+    'externalId' => 'T-42',            // your id: the same id again returns the same tenant, never a second one
+    'name' => 'Acme Trading',
+    'country' => 'AE',
+    'store' => [                       // the first store becomes the first company
+        'externalId' => 'S-1', 'legalName' => 'Acme Trading LLC', 'currency' => 'AED', 'timezone' => 'Asia/Dubai', 'fyStartMonth' => 1,
+    ],
+]);                                    // answers at once with status "provisioning"
+```
+
+The organization is built in the background (a few seconds). Wait for it, or take the `tenant.ready` webhook:
+
+```php
+$tenant = EzHr::partner()->tenants()->get('T-42');   // status: provisioning | active | failed | suspended | deleting
+```
+
+A failed creation says why (`error`) and `EzHr::partner()->tenants()->retry('T-42')` tries again. A tenant has **no human
+owner** and no email is sent: it is yours to run. `suspend`, `resume` and `delete` (a waiting period, then the database
+is destroyed) are on the same resource. Your tenant limit and plan come from EZ HR; going over gives a `partner_quota`
+conflict.
+
+### Link your people
+
+Every employee you create in a tenant already has a managed user, so approvals and notifications can reach a manager
+even before they have ever signed in to your app. Link your own user id to it:
+
+```php
+$employee = EzHr::forTenant('T-42')->employees()->create($cid, [...]);
+
+EzHr::partner()->users()->link('T-42', 'u-9', [
+    'employeeId' => $employee['id'],
+    'roleKeys' => ['line_manager', 'employee'],   // EZ HR enforces exactly these roles on this person
+    'companyIds' => [$cid],                       // the stores they apply to
+]);
+```
+
+A person with no employee record, such as an HR admin of your SaaS, needs a `name` and `roleKeys` instead of
+`employeeId`. `unlink` ends their access at once (their live tokens stop on the next request) and linking again brings
+it back. An employee who has a normal EZ HR sign-in account cannot be linked (`employee_has_account`).
+
+### Act as a person
+
+When someone signs in to **your** app, you have authenticated them. Ask EZ HR to act as them:
+
+```php
+$me = EzHr::forTenant('T-42')->asUser($user->ezhr_id);   // the id you linked
+
+$me->me()->leave()->balances();
+$me->me()->leave()->apply(['typeId' => $typeId, 'startOn' => '2026-12-14', 'endOn' => '2026-12-14', 'reason' => 'Rest']);
+$me->me()->payslips()->list();
+$me->me()->attendance()->checkIn(['lat' => 25.2, 'lng' => 55.27]);
+
+$me->approvals()->list();               // a manager's inbox: the same organization methods, with their permissions
+$me->approvals()->decide($id, ['decision' => 'approve']);
+```
+
+This is the point of acting as a person instead of as the tenant: **EZ HR applies that person's own roles, company scope
+and approval rules.** An employee's leave request waits for their manager; an employee cannot see another person's pay or
+approve their own request; the audit log reads "Sara · via the app". You do not re-implement permissions in your SaaS.
+`me()` exists only on a person's client; `forTenant()` alone has no `me()`.
+
+A person cannot sign in, change a password, set up 2FA, list sessions or register a push device through the SDK (they have
+none): those routes answer `sdk_route_not_allowed`.
+
+### Webhooks
+
+Your people never open EZ HR, so EZ HR calls **you**: a request is waiting for a manager, a decision was made, a payslip
+is out, a tenant is ready. Set an `https` address once (the signing secret is shown the first time):
+
+```php
+EzHr::partner()->webhook()->set(['url' => 'https://app.example.com/hooks/ezhr']);   // returns "secret": "whsec_..." once
+EzHr::partner()->webhook()->test();        // sends a ping and tells you what your server answered
+EzHr::partner()->webhook()->deliveries();  // the latest attempts: status, error, milliseconds
+```
+
+Verify every delivery before you trust it, then use the event:
+
+```php
+Route::post('/hooks/ezhr', function (Request $request) {
+    $event = EzHr::webhooks()->verify($request);       // throws InvalidWebhookException when it is not genuine
+
+    if ($event->type === 'notification.created') {
+        // $event->userExternalId() is YOUR user id; $event->data has the title, body and link
+        Notification::sendNow(User::find($event->userExternalId()), ...);
+    }
+
+    return response()->noContent();                    // any 2xx means "received"
+});
+```
+
+Events: `tenant.ready`, `tenant.failed`, `tenant.suspended`, `tenant.resumed`, `employee.created`, `employee.exited` and
+`notification.created` (one per notified person: approvals pending, leave and expense decisions, e-sign requests,
+announcements and everything else EZ HR would notify). Delivery is **at least once and in no promised order**: use the event
+`id` to ignore repeats. A delivery your server does not answer with 2xx is tried again (30 seconds growing to 1 hour) for 24
+hours; after that it waits for `EzHr::partner()->webhook()->retryDead()`. The address must be public: EZ HR will not call a
+private or local address.
+
+### What stays the same
+
+- EZ HR does not change for partners: the same rules, limits (a tenant's plan limits its companies and people), approvals
+  and audit. Moving an employee between stores is not possible, and a manager may manage people of another store.
+- Everything is on your servers: keep the partner secret like a database password, and lock the key to your IPs.
+
+### Testing a partner app
+
+```php
+EzHr::fake([
+    'POST /v1/partner/tenants' => ['id' => 'o1', 'externalId' => 'T-42', 'status' => 'provisioning'],
+    'GET /v1/me/leave/balances' => ['types' => [['name' => 'Annual']]],
+]);
+EzHr::forTenant('T-42')->asUser('u-9')->me()->leave()->balances();   // no server, no token requests
+EzHr::assertSent('GET /v1/me/leave/balances');
+
+// your webhook route: a correctly signed delivery
+[$body, $headers] = \EzHr\Laravel\Partner\Webhooks::sign(['type' => 'notification.created', 'data' => ['userExternalId' => 'u-9']], 'whsec_fake');
+```
+
 ## Errors
 
 Everything the package throws extends `EzHr\Laravel\Exceptions\EzHrException`. It has `status()` (HTTP status),
@@ -415,11 +580,12 @@ Everything the package throws extends `EzHr\Laravel\Exceptions\EzHrException`. I
 | `SdkDisabledException` | Platform Admin has not turned the SDK on for your organization (or turned it off). |
 | `ForbiddenException` | Refused: IP not allowed (`sdk_ip_not_allowed`), domain mismatch (`sdk_domain_mismatch`), a route a key cannot use (`sdk_route_not_allowed`), or a missing permission. |
 | `NotFoundException` | The record does not exist (or is not in your organization). |
-| `ConflictException` | The record is in the wrong state, a rule blocks it, or it changed (409, 412). The message says why. |
+| `ConflictException` | The record is in the wrong state, a rule blocks it, or it changed (409, 412). The message says why. For a partner: `partner_quota`, `tenant_not_ready`, `employee_has_account`, `user_linked_elsewhere`. |
 | `ValidationException` | 422. `fields()` says what is wrong, for example `['name' => 'Enter a name.']`. |
 | `RateLimitException` | 429. `retryAfter()` is the number of seconds to wait. |
 | `ServerException` | EZ HR failed (5xx), including maintenance. |
 | `ConnectionException` | No answer: network, DNS or timeout. |
+| `InvalidWebhookException` | A webhook that is not genuine: no or wrong signature, a replay, or not an EZ HR event. Answer 400 and do nothing. |
 
 ```php
 use EzHr\Laravel\Exceptions\ValidationException;
@@ -495,6 +661,8 @@ A call you did not fake answers `404 not_faked` and names the route, so a forgot
 | `cache_store` | `EZHR_CACHE_STORE` | default store | Where the 15-minute token is kept. Use a store shared by all your servers and workers (Redis), not `array`. |
 | `cache_prefix` | `EZHR_CACHE_PREFIX` | `ezhr` | Prefix for the cache keys. |
 | `user_agent_suffix` | `EZHR_USER_AGENT_SUFFIX` | none | Added to the User-Agent. |
+| `partner_key`, `partner_secret` | `EZHR_PARTNER_KEY`, `EZHR_PARTNER_SECRET` | none | A SaaS partner's key, instead of `client_key` and `secret_key`. |
+| `webhook_secret` | `EZHR_WEBHOOK_SECRET` | none | The signing secret of your webhook. |
 
 Commands: `php artisan ezhr:install` (publish config, print `.env` lines) and `php artisan ezhr:test-connection`.
 

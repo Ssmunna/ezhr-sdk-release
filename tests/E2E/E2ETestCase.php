@@ -6,6 +6,7 @@ use EzHr\Laravel\Auth\TokenManager;
 use EzHr\Laravel\EzHr;
 use EzHr\Laravel\EzHrServiceProvider;
 use EzHr\Laravel\Http\Connector;
+use EzHr\Laravel\Partner\Contexts;
 use EzHr\Laravel\Support\FileUploader;
 use EzHr\Laravel\Support\Settings;
 use Illuminate\Support\Facades\Facade;
@@ -45,7 +46,7 @@ abstract class E2ETestCase extends Orchestra
     protected function useKey(string $client, string $secret): void
     {
         config(['ezhr.client_key' => $client, 'ezhr.secret_key' => $secret]);
-        foreach ([Settings::class, TokenManager::class, Connector::class, FileUploader::class, EzHr::class] as $abstract) {
+        foreach ([Settings::class, TokenManager::class, Connector::class, FileUploader::class, Contexts::class, EzHr::class] as $abstract) {
             $this->app->forgetInstance($abstract);
         }
         Facade::clearResolvedInstance(EzHr::class); // the facade keeps the old instance

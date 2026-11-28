@@ -34,4 +34,12 @@ return [
     'cache_prefix' => env('EZHR_CACHE_PREFIX', 'ezhr'),
 
     'user_agent_suffix' => env('EZHR_USER_AGENT_SUFFIX'),
+
+    /*
+    | A SaaS partner that signs up its own tenants: one key and secret from EZ HR Platform Admin, and the signing
+    | secret of your webhook. The client_key and secret_key above are for one organization; these are for a partner.
+    */
+    'partner_key' => env('EZHR_PARTNER_KEY'),
+    'partner_secret' => env('EZHR_PARTNER_SECRET'),
+    'webhook_secret' => env('EZHR_WEBHOOK_SECRET'),
 ];

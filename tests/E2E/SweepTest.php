@@ -31,6 +31,9 @@ class SweepTest extends E2ETestCase
                 continue;
             }
             $class = 'EzHr\\Laravel\\Resources\\'.str_replace('/', '\\', substr($file->getPathname(), strlen($dir) + 1, -4));
+            if (preg_match('/\\\\Resources\\\\(Me|Partner)(\\\\|$)/', $class)) {
+                continue; // a person's own routes and the partner API need a partner token: the partner e2e tests cover them
+            }
             foreach ((new ReflectionClass($class))->getMethods(ReflectionMethod::IS_PUBLIC) as $m) {
                 if ($m->getDeclaringClass()->getName() === $class && $m->getAttributes(Endpoint::class) !== []) {
                     $out[] = [$class, $m->getName()];

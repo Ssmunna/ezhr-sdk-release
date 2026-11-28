@@ -6,6 +6,7 @@ Path parameters come first, as strings, then `array $body` (POST and PUT) or `ar
 
 ## Contents
 
+- [me](#me) (57)
 - [organization](#organization) (5)
 - [roles](#roles) (5)
 - [security](#security) (6)
@@ -34,6 +35,654 @@ Path parameters come first, as strings, then `array $body` (POST and PUT) or `ar
 - [training](#training) (11)
 - [reports](#reports) (8)
 - [supportTickets](#supporttickets) (4)
+- [partner](#partner) (17)
+
+## me
+
+### `$ezhr->forTenant($tenant)->asUser($user)->me()->get(array $query = [])`
+
+`GET /v1/me`
+
+Returns: an array with `id`, `email`, `name`, `orgId`, `orgName`, `plan`, `roles`, `twoFactor`, `canApprove`, `language` (200).
+
+### `$ezhr->forTenant($tenant)->asUser($user)->me()->setLanguage(array $body = [])`
+
+`PUT /v1/me/language`
+
+Choose the language of the app and emails
+
+A language code such as `en`, `ar` or `pt-BR`. It is stored and returned on `Me`; translating is up to the clients.
+
+Body:
+
+- `language` **required**: string
+
+Returns: nothing (204).
+
+### `$ezhr->forTenant($tenant)->asUser($user)->me()->privacy()->list(array $query = [])`
+
+`GET /v1/me/privacy-requests`
+
+My requests for a copy of my data, or for it to be erased
+
+Returns: an array with `data` (200).
+
+### `$ezhr->forTenant($tenant)->asUser($user)->me()->privacy()->create(array $body = [])`
+
+`POST /v1/me/privacy-requests`
+
+Due in 30 days. The people who manage privacy are told. Answers 409 `already_requested` while one of the same kind is still open.
+
+Body:
+
+- `kind` **required**: `export` | `erasure`
+
+Returns: an array with `id` (201).
+
+### `$ezhr->forTenant($tenant)->asUser($user)->me()->permissions(array $query = [])`
+
+`GET /v1/me/permissions`
+
+Returns: an array with `permissions` (200).
+
+### `$ezhr->forTenant($tenant)->asUser($user)->me()->leave()->balances(array $query = [])`
+
+`GET /v1/me/leave/balances`
+
+My balance per leave type for this year
+
+Year is the calendar year in the company timezone. `available` can be negative: leave beyond the balance is allowed. For `per_event` types it is the allowance per event; for `on_request` types it is the yearly cap left.
+
+Returns: an array with `year`, `types` (200).
+
+### `$ezhr->forTenant($tenant)->asUser($user)->me()->leave()->requests(array $query = [])`
+
+`GET /v1/me/leave/requests`
+
+Query:
+
+- `status`: string
+
+Returns: an array with `data` (200).
+
+### `$ezhr->forTenant($tenant)->asUser($user)->me()->leave()->apply(array $body = [])`
+
+`POST /v1/me/leave/requests`
+
+Ask for leave
+
+Counts working days only (not the company weekend, not public or company holidays), whole days. Refused for: no working days, overlap with other leave, after-probation types during probation, dates more than 7 days back, a per-event or yearly cap. A balance too small is allowed. The request goes to the approval engine; with nobody to approve it answers 422 `no_approver`.
+
+Body:
+
+- `typeId` **required**: string (uuid)
+- `startOn` **required**: string
+- `endOn` **required**: string
+- `reason`: string
+- `half`: `first` | `second`
+- `fileId`: string (uuid)
+
+Returns: an array with `id`, `employeeId`, `employeeCode`, `employee`, `companyId`, `typeId`, `type`, `paid`, `startOn`, `endOn`, `days`, `reason` (201).
+
+### `$ezhr->forTenant($tenant)->asUser($user)->me()->attendance()->rota(array $query = [])`
+
+`GET /v1/me/attendance/rota`
+
+My rota rows
+
+Rows that override my usual week.
+
+Query:
+
+- `from`: string
+- `to`: string
+
+Returns: an array with `data` (200).
+
+### `$ezhr->forTenant($tenant)->asUser($user)->me()->attendance()->checkIn(array $body = [])`
+
+`POST /v1/me/attendance/check-in`
+
+Check in, check out, start or end a break
+
+Online it is stamped with the server clock and refused (422 `check_in_refused` with `fields.reason` and `distanceM`, 422 `selfie_required`, 409 `invalid_state`) when the place, selfie or order is wrong. Office proofs are alternatives: geo-fence, office network (the caller's IP) or the office QR code; a person allowed to work remotely can also be inside an approved remote area. An offline replay (`offline: true` with `clientAt` within 48 hours) keeps its device time and is never dropped for a place or order problem: it is accepted and flagged (`review`). The `Idempotency-Key` header (or `idempotencyKey`) makes a retry return the first answer (200 instead of 201).
+
+Body:
+
+- `kind` **required**: `in` | `out` | `break_start` | `break_end`
+- `lat`: number
+- `lng`: number
+- `accuracyM`: number
+- `qrToken`: string
+- `selfieFileId`: string (uuid)
+- `clientAt`: string (date-time)
+- `offline`: boolean
+- `idempotencyKey`: string
+
+Returns: an array with `id`, `kind`, `at`, `day`, `state`, `status`, `fence`, `method`, `review`, `message`, `replay` (201).
+
+### `$ezhr->forTenant($tenant)->asUser($user)->me()->attendance()->today(array $query = [])`
+
+`GET /v1/me/attendance/today`
+
+Where I am today
+
+State (out, in, on_break), the day's status, my shift and what a check-in here must carry (selfie, location, QR, office network).
+
+Returns: an array with `day`, `state`, `status`, `schedule`, `shift`, `firstIn`, `lastOut`, `sinceAt`, `workedMin`, `breakMin`, `lateMin`, `location` (200).
+
+### `$ezhr->forTenant($tenant)->asUser($user)->me()->attendance()->list(array $query = [])`
+
+`GET /v1/me/attendance`
+
+My month
+
+`month` is YYYY-MM (default this month).
+
+Query:
+
+- `month`: string
+
+Returns: an array with `month`, `days`, `summary` (200).
+
+### `$ezhr->forTenant($tenant)->asUser($user)->me()->attendance()->fixes(array $query = [])`
+
+`GET /v1/me/attendance/fixes`
+
+My correction requests
+
+Returns: an array with `data` (200).
+
+### `$ezhr->forTenant($tenant)->asUser($user)->me()->attendance()->requestFix(array $body = [])`
+
+`POST /v1/me/attendance/fixes`
+
+Ask for a correction
+
+For a day in the last 30 days. Goes to the approval engine (workflow `attendance_fix`, `minutes` = how far the times move from the shift). When approved, the check-in and/or check-out are replaced (old events stay as history).
+
+Body:
+
+- `day` **required**: string
+- `checkIn`: string
+- `checkOut`: string
+- `reason` **required**: string
+
+Returns: an array with `id`, `employeeId`, `employee`, `day`, `checkIn`, `checkOut`, `reason`, `minutes`, `status`, `approvalId`, `createdAt`, `decidedAt` (201).
+
+### `$ezhr->forTenant($tenant)->asUser($user)->me()->attendance()->remoteAreas(array $query = [])`
+
+`GET /v1/me/remote-areas`
+
+My remote work areas
+
+Every status, newest first.
+
+Returns: an array with `data` (200).
+
+### `$ezhr->forTenant($tenant)->asUser($user)->me()->attendance()->requestRemoteArea(array $body = [])`
+
+`POST /v1/me/remote-areas`
+
+Ask to check in from a place
+
+Only for people HR switched remote work on for (409 `remote_not_allowed`). Several areas are allowed (up to 10 pending or approved). The line manager approves (workflow `remote_area`); once approved the person can check in and out inside the area.
+
+Body:
+
+- `name` **required**: string
+- `lat` **required**: number
+- `lng` **required**: number
+- `radiusM` **required**: integer
+
+Returns: an array with `id`, `employeeId`, `employee`, `name`, `lat`, `lng`, `radiusM`, `status`, `approvalId`, `createdAt`, `decidedAt` (201).
+
+### `$ezhr->forTenant($tenant)->asUser($user)->me()->employee()->get(array $query = [])`
+
+`GET /v1/me/employee`
+
+Returns: an array with `id`, `code`, `companyId`, `companyName`, `firstName`, `lastName`, `name`, `workEmail`, `phone`, `title`, `departmentId`, `department` (200).
+
+### `$ezhr->forTenant($tenant)->asUser($user)->me()->employee()->update(array $body = [])`
+
+`PUT /v1/me/employee`
+
+Change my own phone number or profile photo
+
+Send only what changes. `avatarFileId` is a file uploaded with `/v1/files` (kind avatar, PNG or JPEG, up to 2 MB); an empty string removes the photo. Everything else about the record is HR's to change.
+
+Body:
+
+- `phone`: string
+- `avatarFileId`: string
+
+Returns: an array with `id`, `code`, `companyId`, `companyName`, `firstName`, `lastName`, `name`, `workEmail`, `phone`, `title`, `departmentId`, `department` (200).
+
+### `$ezhr->forTenant($tenant)->asUser($user)->me()->directory(array $query = [])`
+
+`GET /v1/me/directory`
+
+Find a colleague of my company by name or job title
+
+For picking a person, for example to give feedback. Active people of the caller's own company only, the caller left out, and no contact details. Needs at least 2 characters.
+
+Query:
+
+- `query` (required): string
+- `limit`: integer, 1–50
+
+Returns: an array with `data` (200).
+
+### `$ezhr->forTenant($tenant)->asUser($user)->me()->feeds()->announcements(array $query = [])`
+
+`GET /v1/me/announcements`
+
+News for the signed-in person's company
+
+Live posts only (published, not expired), newest first. A user with no employee record gets an empty list.
+
+Query:
+
+- `limit`: integer, 1–100
+- `cursor`: string
+
+Returns: a page (`CursorPage`) of `data`, `nextCursor` (200).
+
+### `$ezhr->forTenant($tenant)->asUser($user)->me()->feeds()->like(string $id, array $body = [])`
+
+`PUT /v1/me/announcements/{id}/like`
+
+Idempotent. Only posts in the person's own feed can be liked, others answer 404.
+
+Returns: an array with `id`, `title`, `body`, `authorLabel`, `authorName`, `allCompanies`, `companyIds`, `publishedAt`, `expiresAt`, `status`, `likes`, `likedByMe` (200).
+
+### `$ezhr->forTenant($tenant)->asUser($user)->me()->feeds()->unlike(string $id, array $query = [])`
+
+`DELETE /v1/me/announcements/{id}/like`
+
+Returns: an array with `id`, `title`, `body`, `authorLabel`, `authorName`, `allCompanies`, `companyIds`, `publishedAt`, `expiresAt`, `status`, `likes`, `likedByMe` (200).
+
+### `$ezhr->forTenant($tenant)->asUser($user)->me()->feeds()->holidays(array $query = [])`
+
+`GET /v1/me/holidays`
+
+Next holidays for the signed-in person (company-wide plus their own location)
+
+Query:
+
+- `limit`: integer, 1–50
+
+Returns: an array with `data` (200).
+
+### `$ezhr->forTenant($tenant)->asUser($user)->me()->feeds()->celebrations(array $query = [])`
+
+`GET /v1/me/celebrations`
+
+Birthdays and work anniversaries in the person's company
+
+Query:
+
+- `days`: integer, 1–60
+
+Returns: an array with `data` (200).
+
+### `$ezhr->forTenant($tenant)->asUser($user)->me()->policies()->list(array $query = [])`
+
+`GET /v1/me/policies`
+
+Policies pushed to the signed-in person's company
+
+Waiting ones first.
+
+Returns: an array with `data` (200).
+
+### `$ezhr->forTenant($tenant)->asUser($user)->me()->policies()->acknowledge(string $id, array $body = [])`
+
+`POST /v1/me/policies/{id}/acknowledge`
+
+Records the time, IP and device. Idempotent. A policy not pushed to the person's company answers 404.
+
+Returns: an array with `policyId`, `title`, `kind`, `summary`, `fileId`, `version`, `deadlineOn`, `status`, `acknowledgedAt` (200).
+
+### `$ezhr->forTenant($tenant)->asUser($user)->me()->esign()->list(array $query = [])`
+
+`GET /v1/me/esign`
+
+Documents waiting for the signed-in person's signature, and past ones
+
+Returns: an array with `data` (200).
+
+### `$ezhr->forTenant($tenant)->asUser($user)->me()->esign()->sign(string $id, array $body = [])`
+
+`POST /v1/me/esign/{id}/sign`
+
+Stamps the signature on the last page, appends a certificate page (certificate id, signer, time, IP, device, SHA-256 of the original) and stores the sealed PDF, which also appears in the employee's documents. The request must be the signer's own and still waiting.
+
+Body:
+
+- `kind` **required**: `type` | `draw`
+- `typedName`: string
+- `signaturePng`: string
+- `consent` **required**: boolean
+
+Returns: an array with `id`, `employeeId`, `employeeName`, `title`, `docKind`, `fileId`, `dueOn`, `status`, `requestedBy`, `requestedAt`, `signedAt`, `certificateId` (200).
+
+### `$ezhr->forTenant($tenant)->asUser($user)->me()->esign()->decline(string $id, array $body = [])`
+
+`POST /v1/me/esign/{id}/decline`
+
+Body:
+
+- `reason`: string
+
+Returns: nothing (204).
+
+### `$ezhr->forTenant($tenant)->asUser($user)->me()->notifications()->list(array $query = [])`
+
+`GET /v1/me/notifications`
+
+The signed-in person's notifications, newest first
+
+The `unread` count covers every kind, whatever the filter. Only in-app for now; push to phones and email arrive with the integrations.
+
+Query:
+
+- `kind`: `announcement` | `policy` | `signature` | `approval` | `mention` | `system`
+- `unread`: boolean
+- `limit`: integer, 1–100
+- `cursor`: string
+
+Returns: a page (`CursorPage`) of `data`, `nextCursor`, `unread` (200).
+
+### `$ezhr->forTenant($tenant)->asUser($user)->me()->notifications()->markRead(array $body = [])`
+
+`POST /v1/me/notifications/read`
+
+Marks the listed notifications, or all of them, as read. Only the caller's own are touched.
+
+Body:
+
+- `ids`: array of string (uuid)
+- `all`: boolean
+
+Returns: nothing (204).
+
+### `$ezhr->forTenant($tenant)->asUser($user)->me()->notifications()->delete(array $body = [])`
+
+`POST /v1/me/notifications/delete`
+
+Removes the listed notifications, or all of them, from the caller's inbox. Only the caller's own are touched. The same event is not sent again.
+
+Body:
+
+- `ids`: array of string (uuid)
+- `all`: boolean
+
+Returns: nothing (204).
+
+### `$ezhr->forTenant($tenant)->asUser($user)->me()->notifications()->settings(array $query = [])`
+
+`GET /v1/me/notification-settings`
+
+Which kinds of notification are on
+
+Returns: an array with `kinds` (200).
+
+### `$ezhr->forTenant($tenant)->asUser($user)->me()->notifications()->saveSettings(array $body = [])`
+
+`PUT /v1/me/notification-settings`
+
+Send only the kinds to change. `system` (account and security notices) cannot be turned off.
+
+Body:
+
+- `kinds`: object
+
+Returns: an array with `kinds` (200).
+
+### `$ezhr->forTenant($tenant)->asUser($user)->me()->payslips()->list(array $query = [])`
+
+`GET /v1/me/payslips`
+
+My published payslips, newest first
+
+Net pay is null unless `reveal=true` (the "Show amounts" toggle); a reveal is audited (`PAYSLIP_VIEW`).
+
+Query:
+
+- `reveal`: boolean
+
+Returns: an array with `data` (200).
+
+### `$ezhr->forTenant($tenant)->asUser($user)->me()->payslips()->get(string $id, array $query = [])`
+
+`GET /v1/me/payslips/{id}`
+
+One payslip with its lines and year to date
+
+Only your own, once published (404 otherwise). Audited (`PAYSLIP_VIEW`). Employer contributions are never on it.
+
+Returns: an array with `id`, `publishedAt`, `label`, `periodStart`, `periodEnd`, `payDate`, `currency`, `company`, `employee`, `bank`, `earnings`, `deductions` (200).
+
+### `$ezhr->forTenant($tenant)->asUser($user)->me()->payslips()->pdfUrl(string $id, array $query = [])`
+
+`GET /v1/me/payslips/{id}/pdf`
+
+A short-lived link to the payslip PDF
+
+The PDF always shows full amounts. The read is audited as a file read.
+
+Returns: an array with `url` (200).
+
+### `$ezhr->forTenant($tenant)->asUser($user)->me()->expenses()->list(array $query = [])`
+
+`GET /v1/me/expenses`
+
+Query:
+
+- `status`: string
+
+Returns: an array with `data` (200).
+
+### `$ezhr->forTenant($tenant)->asUser($user)->me()->expenses()->submit(array $body = [])`
+
+`POST /v1/me/expenses`
+
+Send an expense claim
+
+Amounts are in the company currency (one company, one currency). Above the receipt amount a receipt file (kind `receipt`, uploaded first) is required; over a category limit a note is required. The claim goes to the `expense` approval workflow; with nobody to approve it answers 422 `no_approver`.
+
+Body:
+
+- `categoryId` **required**: string (uuid)
+- `what` **required**: string
+- `spentOn` **required**: string
+- `amountMinor` **required**: integer
+- `note`: string
+- `fileId`: string (uuid)
+
+Returns: an array with `id`, `employeeId`, `employeeCode`, `employee`, `companyId`, `categoryId`, `category`, `what`, `spentOn`, `amountMinor`, `currency`, `note` (201).
+
+### `$ezhr->forTenant($tenant)->asUser($user)->me()->expenses()->categories(array $query = [])`
+
+`GET /v1/me/expense-categories`
+
+Categories, receipt amount and currency of my company
+
+Returns: an array with `data`, `receiptOverMinor`, `currency` (200).
+
+### `$ezhr->forTenant($tenant)->asUser($user)->me()->travel()->get(array $query = [])`
+
+`GET /v1/me/travel`
+
+Zones with my daily allowance, the limits and my location consent
+
+`zones[].rateMinor` is my grade''s allowance per day (0 when none is set).
+
+Returns: an array with `currency`, `grade`, `settings`, `consent`, `zones` (200).
+
+### `$ezhr->forTenant($tenant)->asUser($user)->me()->travel()->setLocationConsent(array $body = [])`
+
+`PUT /v1/me/location-consent`
+
+Consent to share location on approved trips. Turning it off stops collection at once.
+
+Body:
+
+- `granted` **required**: boolean
+
+Returns: an array with `granted`, `grantedAt` (200).
+
+### `$ezhr->forTenant($tenant)->asUser($user)->me()->travel()->trips(array $query = [])`
+
+`GET /v1/me/trips`
+
+Query:
+
+- `status`: string
+
+Returns: an array with `data` (200).
+
+### `$ezhr->forTenant($tenant)->asUser($user)->me()->travel()->requestTrip(array $body = [])`
+
+`POST /v1/me/trips`
+
+Amounts are in the company currency. The start cannot be in the past; at most 60 days; dates may not overlap another trip of the person. The advance is capped at advanceCapPct of the estimate plus the daily allowance (422 on `advanceMinor`). The trip goes to the `trip` approval workflow.
+
+Body:
+
+- `to` **required**: string
+- `zoneId` **required**: string (uuid)
+- `purpose` **required**: string
+- `startOn` **required**: string
+- `endOn` **required**: string
+- `estimateMinor`: integer
+- `advanceMinor`: integer
+
+Returns: an array with `id`, `code`, `companyId`, `employeeId`, `employeeCode`, `employee`, `to`, `zoneId`, `zone`, `international`, `purpose`, `startOn` (201).
+
+### `$ezhr->forTenant($tenant)->asUser($user)->me()->travel()->claims(array $query = [])`
+
+`GET /v1/me/travel-claims`
+
+Query:
+
+- `status`: string
+
+Returns: an array with `data` (200).
+
+### `$ezhr->forTenant($tenant)->asUser($user)->me()->travel()->submitClaim(array $body = [])`
+
+`POST /v1/me/travel-claims`
+
+One claim per trip, after the trip has started. The daily allowance is worked out by the server (days x the grade and zone rate); the lines are the person''s own. A line above the receipt amount needs a receipt file (kind `receipt`) or 422 `fileIds`. Goes to the `travel_claim` workflow (Finance over the workflow amount, by total).
+
+Body:
+
+- `tripId` **required**: string (uuid)
+- `taMinor`: integer
+- `hotelMinor`: integer
+- `otherMinor`: integer
+- `note`: string
+- `fileIds`: array of string (uuid)
+
+Returns: an array with `id`, `code`, `tripId`, `tripCode`, `to`, `purpose`, `zone`, `employeeId`, `employeeCode`, `employee`, `companyId`, `currency` (201).
+
+### `$ezhr->forTenant($tenant)->asUser($user)->me()->assets()->list(array $query = [])`
+
+`GET /v1/me/assets`
+
+Returns: an array with `data` (200).
+
+### `$ezhr->forTenant($tenant)->asUser($user)->me()->helpdesk()->categories(array $query = [])`
+
+`GET /v1/me/ticket-categories`
+
+Returns: an array with `data` (200).
+
+### `$ezhr->forTenant($tenant)->asUser($user)->me()->helpdesk()->tickets(array $query = [])`
+
+`GET /v1/me/tickets`
+
+Returns: an array with `data` (200).
+
+### `$ezhr->forTenant($tenant)->asUser($user)->me()->helpdesk()->raise(array $body = [])`
+
+`POST /v1/me/tickets`
+
+The due times come from the category (an urgent ticket runs on a quarter of the time).
+
+Body:
+
+- `employeeId`: string (uuid)
+- `categoryId` **required**: string (uuid)
+- `subject` **required**: string
+- `body`: string
+- `priority`: `low` | `normal` | `high` | `urgent`
+
+Returns: an array with `id`, `code`, `companyId`, `employeeId`, `employeeCode`, `employee`, `categoryId`, `category`, `subject`, `body`, `priority`, `status` (201).
+
+### `$ezhr->forTenant($tenant)->asUser($user)->me()->helpdesk()->letterTypes(array $query = [])`
+
+`GET /v1/me/letter-types`
+
+Returns: an array with `data` (200).
+
+### `$ezhr->forTenant($tenant)->asUser($user)->me()->helpdesk()->requestLetter(array $body = [])`
+
+`POST /v1/me/letters`
+
+Ask for a letter
+
+A ticket in the Letters category. HR issues the PDF (salary certificate, employment letter, visa letter) with `/v1/tickets/{id}/letter`; an ID card is handed over in person.
+
+Body:
+
+- `type` **required**: `salary_certificate` | `employment_letter` | `id_card` | `visa_letter`
+- `purpose` **required**: string
+
+Returns: an array with `id`, `code`, `companyId`, `employeeId`, `employeeCode`, `employee`, `categoryId`, `category`, `subject`, `body`, `priority`, `status` (201).
+
+### `$ezhr->forTenant($tenant)->asUser($user)->me()->performance()->review(array $query = [])`
+
+`GET /v1/me/review`
+
+My review in the current cycle
+
+Returns: an array with `cycle`, `review` (200).
+
+### `$ezhr->forTenant($tenant)->asUser($user)->me()->performance()->goals(array $query = [])`
+
+`GET /v1/me/goals`
+
+Returns: an array with `data` (200).
+
+### `$ezhr->forTenant($tenant)->asUser($user)->me()->performance()->addGoal(array $body = [])`
+
+`POST /v1/me/goals`
+
+A personal goal. Progress 100 makes it done.
+
+Body:
+
+- `employeeId`: string (uuid)
+- `title` **required**: string
+- `pct`: integer
+- `state`: `on_track` | `at_risk` | `behind` | `done`
+
+Returns: an array with `id`, `companyId`, `employeeId`, `employeeCode`, `owner`, `department`, `scope`, `title`, `pct`, `state`, `canEdit`, `updatedAt` (201).
+
+### `$ezhr->forTenant($tenant)->asUser($user)->me()->performance()->feedback(array $query = [])`
+
+`GET /v1/me/feedback`
+
+Returns: an array with `data` (200).
+
+### `$ezhr->forTenant($tenant)->asUser($user)->me()->learning()->list(array $query = [])`
+
+`GET /v1/me/learning`
+
+Returns: an array with `data` (200).
 
 ## organization
 
@@ -3076,3 +3725,201 @@ Body:
 - `body` **required**: string
 
 Returns: an array with `data` (201).
+
+## partner
+
+### `$ezhr->partner()->tenants()->list(array $query = [])`
+
+`GET /v1/partner/tenants`
+
+The partner's tenants, newest first
+
+Query:
+
+- `limit`: integer, 1–200
+- `cursor`: string
+
+Returns: a page (`CursorPage`) of `data`, `nextCursor` (200).
+
+### `$ezhr->partner()->tenants()->create(array $body = [])`
+
+`POST /v1/partner/tenants`
+
+Create a tenant (an organization) with its first store
+
+Answers 202 and creates the organization in the background: poll `GET /v1/partner/tenants/{externalId}` until `status` is `active`. The partner's `externalId` is the idempotency key: the same id again answers 200 with the tenant that exists. A tenant has no human owner and no owner mail is sent. Errors: 409 `partner_quota` (tenant limit reached), 403 `partner_suspended`, 422 with the field names (`store.currency` and so on).
+
+Body:
+
+- `externalId` **required**: string
+- `name` **required**: string
+- `country` **required**: string
+- `plan`: string
+- `store` **required**: object
+
+Returns: an array with `id`, `externalId`, `name`, `status`, `error`, `planId`, `country`, `companies`, `createdAt` (200).
+
+### `$ezhr->partner()->tenants()->get(string $externalId, array $query = [])`
+
+`GET /v1/partner/tenants/{externalId}`
+
+One tenant and its status
+
+`status` is `provisioning`, `active`, `failed` (see `error`), `suspended` or `deleting`. A tenant of another partner is 404.
+
+Returns: an array with `id`, `externalId`, `name`, `status`, `error`, `planId`, `country`, `companies`, `createdAt` (200).
+
+### `$ezhr->partner()->tenants()->update(string $externalId, array $body = [])`
+
+`PUT /v1/partner/tenants/{externalId}`
+
+Rename a tenant
+
+Body:
+
+- `name` **required**: string
+
+Returns: an array with `id`, `externalId`, `name`, `status`, `error`, `planId`, `country`, `companies`, `createdAt` (200).
+
+### `$ezhr->partner()->tenants()->suspend(string $externalId, array $body = [])`
+
+`POST /v1/partner/tenants/{externalId}/suspend`
+
+Suspend a tenant
+
+Every token of the tenant stops at once. Optional `reason`.
+
+Body:
+
+- `reason`: string
+
+Returns: an array with `id`, `externalId`, `name`, `status`, `error`, `planId`, `country`, `companies`, `createdAt` (200).
+
+### `$ezhr->partner()->tenants()->resume(string $externalId, array $body = [])`
+
+`POST /v1/partner/tenants/{externalId}/resume`
+
+Resume a tenant the partner suspended
+
+A tenant that EZ HR suspended stays suspended (409 `suspended_by_platform`).
+
+Returns: an array with `id`, `externalId`, `name`, `status`, `error`, `planId`, `country`, `companies`, `createdAt` (200).
+
+### `$ezhr->partner()->tenants()->delete(string $externalId, array $body = [])`
+
+`POST /v1/partner/tenants/{externalId}/delete`
+
+Ask for a tenant to be deleted
+
+Follows the platform's deletion flow: the tenant is blocked at once and its database is destroyed after the waiting period. Optional `reason`.
+
+Body:
+
+- `reason`: string
+
+Returns: an array with `id`, `externalId`, `name`, `status`, `error`, `planId`, `country`, `companies`, `createdAt` (202).
+
+### `$ezhr->partner()->tenants()->retry(string $externalId, array $body = [])`
+
+`POST /v1/partner/tenants/{externalId}/retry`
+
+Try again to create a tenant whose creation failed
+
+Returns: an array with `id`, `externalId`, `name`, `status`, `error`, `planId`, `country`, `companies`, `createdAt` (202).
+
+### `$ezhr->partner()->users()->get(string $externalId, string $userExternalId, array $query = [])`
+
+`GET /v1/partner/tenants/{externalId}/users/{userExternalId}`
+
+One linked user
+
+Returns: an array with `externalId`, `id`, `employeeId`, `name`, `roleKeys`, `status` (200).
+
+### `$ezhr->partner()->users()->link(string $externalId, string $userExternalId, array $body = [])`
+
+`PUT /v1/partner/tenants/{externalId}/users/{userExternalId}`
+
+Link a person of the SaaS to a user of the tenant
+
+Every employee of a partner tenant already has a managed user (a sign-in side with no password); `employeeId` links the SaaS user to it. Without `employeeId` the person has no employee record, for example an HR admin, and needs `name` and `roleKeys`. `roleKeys` and `companyIds` set the roles (they are the person's permissions: EZ HR enforces them on their token). Linking again updates name and roles and re-activates an unlinked user. 201 when new. 409 `employee_has_account` (the employee has a normal sign-in account), 409 `user_linked_elsewhere`.
+
+Body:
+
+- `employeeId`: string (uuid)
+- `name`: string
+- `roleKeys`: array of string
+- `companyIds`: array of string (uuid)
+
+Returns: an array with `externalId`, `id`, `employeeId`, `name`, `roleKeys`, `status` (200).
+
+### `$ezhr->partner()->users()->unlink(string $externalId, string $userExternalId, array $query = [])`
+
+`DELETE /v1/partner/tenants/{externalId}/users/{userExternalId}`
+
+End a person's access
+
+The user is disabled and its live tokens stop on their next request. Records stay; linking the same id again brings the access back.
+
+Returns: nothing (204).
+
+### `$ezhr->partner()->webhook()->get(array $query = [])`
+
+`GET /v1/partner/webhook`
+
+Where EZ HR sends events
+
+Returns: an array with `url`, `hasSecret`, `secretLast4`, `secret` (200).
+
+### `$ezhr->partner()->webhook()->set(array $body = [])`
+
+`PUT /v1/partner/webhook`
+
+Set the address events are sent to
+
+An https address that is reachable from the internet (private and internal addresses are refused). The first time, the signing secret is made and returned once as `secret`; later `POST /v1/partner/webhook/secret` rotates it. An empty `url` stops delivery. Every event is a POST of `{id, type, createdAt, tenant, data}` with `X-EzHr-Event`, `X-EzHr-Delivery` (the event id: the dedupe key), `X-EzHr-Timestamp` and `X-EzHr-Signature: v1=<hex HMAC-SHA256 of "<timestamp>.<body>">`. Reject timestamps older than 5 minutes. Delivery is at least once and in no promised order; a receiver that does not answer 2xx is asked again (30 seconds growing to 1 hour) for 24 hours, then the event is dead until `POST /v1/partner/webhook/retry`. Events: `tenant.ready`, `tenant.failed`, `tenant.suspended`, `tenant.resumed`, `employee.created`, `employee.exited`, `notification.created`, `ping`.
+
+Body:
+
+- `url` **required**: string
+
+Returns: an array with `url`, `hasSecret`, `secretLast4`, `secret` (200).
+
+### `$ezhr->partner()->webhook()->rotateSecret(array $body = [])`
+
+`POST /v1/partner/webhook/secret`
+
+Make a new signing secret
+
+Shown once. New deliveries are signed with it at once.
+
+Returns: an array with `secret` (200).
+
+### `$ezhr->partner()->webhook()->test(array $body = [])`
+
+`POST /v1/partner/webhook/test`
+
+Send a ping to the address
+
+Returns: an array with `delivered`, `status`, `error` (200).
+
+### `$ezhr->partner()->webhook()->deliveries(array $query = [])`
+
+`GET /v1/partner/webhook/events`
+
+The latest delivery attempts
+
+Newest first, kept 14 days: the event, the tenant, the HTTP status the receiver gave (0 for no answer) and the error. Never the body.
+
+Query:
+
+- `limit`: integer, 1–200
+
+Returns: an array with `data` (200).
+
+### `$ezhr->partner()->webhook()->retryDead(array $body = [])`
+
+`POST /v1/partner/webhook/retry`
+
+Queue the dead events again
+
+Returns: an array with `requeued` (200).

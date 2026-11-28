@@ -6,6 +6,7 @@ use Closure;
 use EzHr\Laravel\Auth\TokenManager;
 use EzHr\Laravel\EzHr;
 use EzHr\Laravel\Http\Connector;
+use EzHr\Laravel\Partner\Contexts;
 use EzHr\Laravel\Support\FileUploader;
 use EzHr\Laravel\Support\Settings;
 use Illuminate\Contracts\Config\Repository;
@@ -49,7 +50,7 @@ final class EzHrFake
 
         // Settings the app may not have: the fake needs a base URL, a key pair and a host.
         $config = $app->make(Repository::class);
-        foreach (['base_url' => 'https://ezhr.fake', 'client_key' => 'ezk_fake', 'secret_key' => 'ezs_fake'] as $k => $v) {
+        foreach (['base_url' => 'https://ezhr.fake', 'client_key' => 'ezk_fake', 'secret_key' => 'ezs_fake', 'partner_key' => 'ezp_fake', 'partner_secret' => 'ezps_fake', 'webhook_secret' => 'whsec_fake'] as $k => $v) {
             if (! $config->get("ezhr.{$k}")) {
                 $config->set("ezhr.{$k}", $v);
             }
@@ -57,7 +58,7 @@ final class EzHrFake
         if (! $config->get('ezhr.app_host') && ! $config->get('app.url')) {
             $config->set('ezhr.app_host', 'localhost');
         }
-        foreach ([Settings::class, TokenManager::class, Connector::class, FileUploader::class, EzHr::class] as $abstract) {
+        foreach ([Settings::class, TokenManager::class, Connector::class, FileUploader::class, Contexts::class, EzHr::class] as $abstract) {
             $app->forgetInstance($abstract);
         }
         Facade::clearResolvedInstance(EzHr::class); // a facade that was used before would keep the old instance
@@ -68,7 +69,7 @@ final class EzHrFake
     private static function answer(Request $request): mixed
     {
         $path = (string) parse_url($request->url(), PHP_URL_PATH);
-        if ($path === '/v1/sdk/token') {
+        if (self::isTokenPath($path)) {
             return Http::response(['accessToken' => 'fake-token', 'tokenType' => 'Bearer', 'expiresIn' => 900, 'organization' => ['id' => 'fake', 'name' => 'Fake Org', 'slug' => 'fake']]);
         }
         foreach (self::$routes as [$method, $regex, $response]) {
@@ -82,12 +83,19 @@ final class EzHrFake
         return Http::response(['error' => ['code' => 'not_faked', 'message' => "No fake response for {$request->method()} {$path}. Add it to EzHr::fake().", 'requestId' => 'fake']], 404);
     }
 
+    /** The token exchanges: an SDK key, a partner, and the partner's tenant and user tokens. They are not your code's requests. */
+    private static function isTokenPath(string $path): bool
+    {
+        return $path === '/v1/sdk/token' || $path === '/v1/partner/token'
+            || (bool) preg_match('#^/v1/partner/tenants/[^/]+(/users/[^/]+)?/token$#', $path);
+    }
+
     /** @return array<int, Request> the requests your code made, without the token exchange */
     public static function sent(): array
     {
         $out = [];
         foreach (Http::recorded() as [$request]) {
-            if (! str_ends_with((string) parse_url($request->url(), PHP_URL_PATH), '/v1/sdk/token')) {
+            if (! self::isTokenPath((string) parse_url($request->url(), PHP_URL_PATH))) {
                 $out[] = $request;
             }
         }

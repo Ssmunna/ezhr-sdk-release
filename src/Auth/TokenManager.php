@@ -18,7 +18,7 @@ use Illuminate\Http\Client\Factory as Http;
  * Swaps the client key and secret key for a 15 minute token, keeps it in the cache and renews it.
  * Many queue workers share one token; a cache lock makes only one of them fetch a new one.
  */
-class TokenManager
+class TokenManager implements TokenSource
 {
     public function __construct(
         private readonly Http $http,
@@ -26,6 +26,11 @@ class TokenManager
         private readonly Settings $settings,
         private readonly string $version = '1',
     ) {}
+
+    public function validated(): Settings
+    {
+        return $this->settings->validated();
+    }
 
     public function token(): string
     {
