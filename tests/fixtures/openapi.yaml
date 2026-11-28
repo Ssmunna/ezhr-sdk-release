@@ -5019,6 +5019,176 @@ paths:
       responses:
         '200': { description: How many, content: { application/json: { schema: { type: object, properties: { requeued: { type: integer } } } } } }
         '401': { $ref: '#/components/responses/Error' }
+  /v1/platform/partners:
+    get:
+      tags: [Platform]
+      operationId: platformListPartners
+      description: "SaaS partners that sign up their own tenants through the SDK."
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, properties: { data: { type: array, items: { $ref: '#/components/schemas/Partner' } } } } } } }
+        '403': { $ref: '#/components/responses/Error' }
+    post:
+      tags: [Platform]
+      operationId: platformCreatePartner
+      description: "Makes a partner (permission platform.partners.manage). It has no key yet. `maxTenants` defaults to 50 and `defaultPlanId` to `partner`."
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/PartnerInput' } } }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/Partner' } } } }
+        '403': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /v1/platform/partners/{id}:
+    get:
+      tags: [Platform]
+      operationId: platformGetPartner
+      description: "One partner with its tenant count and active keys."
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Partner' } } } }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+    put:
+      tags: [Platform]
+      operationId: platformUpdatePartner
+      description: "Name, tenant limit, default plan and webhook address. Fields left out stay."
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/PartnerInput' } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Partner' } } } }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /v1/platform/partners/{id}/suspend:
+    post:
+      tags: [Platform]
+      operationId: platformSuspendPartner
+      description: "Every key, token and tenant token of the partner stops at once. A reason is required."
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [reason], properties: { reason: { type: string } } } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Partner' } } } }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /v1/platform/partners/{id}/resume:
+    post:
+      tags: [Platform]
+      operationId: platformResumePartner
+      description: "Lets the partner work again."
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Partner' } } } }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /v1/platform/partners/{id}/keys:
+    get:
+      tags: [Platform]
+      operationId: platformListPartnerKeys
+      description: "The partner's keys. The secret is never shown again."
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, properties: { data: { type: array, items: { $ref: '#/components/schemas/PartnerKey' } } } } } } }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+    post:
+      tags: [Platform]
+      operationId: platformCreatePartnerKey
+      description: "Makes a key and returns its secret once. The IP allow-list is required: a partner key reaches every tenant of the partner. At most 2 active keys, so a secret can be rotated with an overlap."
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [name, ipAllowList], properties: { name: { type: string }, ipAllowList: { type: array, items: { type: string } } } } } }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { type: object, properties: { key: { $ref: '#/components/schemas/PartnerKey' }, secretKey: { type: string } } } } } }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /v1/platform/partners/{id}/keys/{kid}/revoke:
+    post:
+      tags: [Platform]
+      operationId: platformRevokePartnerKey
+      description: "Ends the key at once, with every token made from it."
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: kid, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '204': { description: Revoked }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /v1/platform/partners/{id}/tenants:
+    get:
+      tags: [Platform]
+      operationId: platformListPartnerTenants
+      description: "The partner's tenants, newest first."
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: limit, in: query, schema: { type: integer } }
+        - { name: cursor, in: query, schema: { type: string } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, properties: { data: { type: array, items: { $ref: '#/components/schemas/PartnerTenant' } }, nextCursor: { type: string } } } } } }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /v1/platform/partners/{id}/webhook:
+    get:
+      tags: [Platform]
+      operationId: platformGetPartnerWebhook
+      description: "The webhook address and the latest delivery attempts."
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, properties: { webhook: { $ref: '#/components/schemas/PartnerWebhook' }, deliveries: { type: array, items: { $ref: '#/components/schemas/PartnerWebhookDelivery' } } } } } } }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+    put:
+      tags: [Platform]
+      operationId: platformSetPartnerWebhook
+      description: "Sets the https address. The first time, the signing secret is made and returned once."
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [url], properties: { url: { type: string } } } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/PartnerWebhook' } } } }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /v1/platform/partners/{id}/webhook/retry:
+    post:
+      tags: [Platform]
+      operationId: platformRetryPartnerWebhook
+      description: "Queues the partner's dead events again."
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, properties: { requeued: { type: integer } } } } } }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
 components:
   securitySchemes:
     bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
@@ -5070,6 +5240,40 @@ components:
         error: { type: string }
         ms: { type: integer }
         at: { type: string, format: date-time }
+    Partner:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        status: { type: string, enum: [active, suspended] }
+        maxTenants: { type: integer }
+        defaultPlanId: { type: string }
+        webhookUrl: { type: string }
+        tenants: { type: integer, description: 'Not counting failed or deleted ones.' }
+        activeKeys: { type: integer }
+        createdAt: { type: string, format: date-time }
+        createdBy: { type: string, format: uuid, nullable: true }
+    PartnerInput:
+      type: object
+      properties:
+        name: { type: string }
+        maxTenants: { type: integer }
+        defaultPlanId: { type: string }
+        webhookUrl: { type: string }
+    PartnerKey:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        partnerId: { type: string, format: uuid }
+        name: { type: string }
+        clientKey: { type: string, description: 'Starts with ezp_. Not a secret.' }
+        secretLast4: { type: string }
+        ipAllowList: { type: array, items: { type: string } }
+        status: { type: string, enum: [active, revoked] }
+        createdAt: { type: string, format: date-time }
+        revokedAt: { type: string, format: date-time, nullable: true }
+        lastUsedAt: { type: string, format: date-time, nullable: true }
+        lastUsedIp: { type: string, nullable: true }
     PartnerTokenRequest:
       type: object
       required: [partnerKey, secretKey]
@@ -7270,6 +7474,9 @@ components:
         currency: { type: string }
         usage: { allOf: [{ $ref: '#/components/schemas/PlatformOrgUsage' }], nullable: true }
         sdkEnabled: { type: boolean, description: 'Whether Platform Admin turned the SDK on for this organization.' }
+        partnerId: { type: string, format: uuid, nullable: true, description: 'Set when a partner made this organization.' }
+        partnerName: { type: string }
+        externalId: { type: string, description: 'The partner''s own id of the tenant.' }
         sdkActiveKeys: { type: integer, nullable: true, description: 'Active SDK keys. Only on the single-organization read; null when the database cannot be opened.' }
     SdkTokenRequest:
       type: object
