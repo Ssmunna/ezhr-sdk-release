@@ -5189,6 +5189,59 @@ paths:
         '200': { description: OK, content: { application/json: { schema: { type: object, properties: { requeued: { type: integer } } } } } }
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
+  /v1/partner/tenants/{externalId}/stores:
+    parameters: [{ name: externalId, in: path, required: true, schema: { type: string } }]
+    get:
+      tags: [Partner]
+      operationId: listPartnerStores
+      summary: The tenant's stores
+      description: "A store is a company of the tenant's organization. `archived=true` includes closed ones."
+      security: [{ partnerAuth: [] }]
+      parameters: [{ name: archived, in: query, schema: { type: boolean } }]
+      responses:
+        '200': { description: Stores, content: { application/json: { schema: { type: object, properties: { data: { type: array, items: { $ref: '#/components/schemas/PartnerStore' } } } } } } }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+    post:
+      tags: [Partner]
+      operationId: createPartnerStore
+      summary: Add a store to a tenant
+      description: "Makes a company through the normal company code, so the plan's company limit applies (409 `plan_limit_reached`). The partner's `externalId` is the idempotency key: the same id again answers 200 with the store that exists. With `copyFrom` (the partner's id of another store) the new store takes its setup: leave types and weekend days, shifts, approval workflows, expense and ticket categories and settings, travel zones, rates and settings, payroll settings, this year's whole-company holidays and departments. No people, balances, records, files or locations are copied, and later changes to either store do not touch the other."
+      security: [{ partnerAuth: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/PartnerStoreInput' } } }
+      responses:
+        '200': { description: The store already existed, content: { application/json: { schema: { $ref: '#/components/schemas/PartnerStore' } } } }
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/PartnerStore' } } } }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /v1/partner/tenants/{externalId}/stores/{storeExternalId}:
+    parameters: [{ name: externalId, in: path, required: true, schema: { type: string } }, { name: storeExternalId, in: path, required: true, schema: { type: string } }]
+    get:
+      tags: [Partner]
+      operationId: getPartnerStore
+      summary: One store
+      security: [{ partnerAuth: [] }]
+      responses:
+        '200': { description: Store, content: { application/json: { schema: { $ref: '#/components/schemas/PartnerStore' } } } }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /v1/partner/tenants/{externalId}/stores/{storeExternalId}/close:
+    parameters: [{ name: externalId, in: path, required: true, schema: { type: string } }, { name: storeExternalId, in: path, required: true, schema: { type: string } }]
+    post:
+      tags: [Partner]
+      operationId: closePartnerStore
+      summary: Close a store
+      description: "Archives the company and frees its place in the plan. EZ HR refuses while the store has active people (409): exit or move them first."
+      security: [{ partnerAuth: [] }]
+      responses:
+        '200': { description: Store, content: { application/json: { schema: { $ref: '#/components/schemas/PartnerStore' } } } }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
 components:
   securitySchemes:
     bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
@@ -5291,7 +5344,7 @@ components:
       type: object
       required: [externalId, legalName, currency, timezone, fyStartMonth]
       properties:
-        externalId: { type: string, description: 'The partner''s own id of the store (1 to 100 of letters, digits . _ : -).' }
+        externalId: { type: string, description: 'The partner''s own id of the store.' }
         legalName: { type: string }
         shortName: { type: string }
         city: { type: string }
@@ -5299,6 +5352,20 @@ components:
         currency: { type: string }
         timezone: { type: string }
         fyStartMonth: { type: integer, minimum: 1, maximum: 12 }
+        copyFrom: { type: string, description: 'The partner''s id of a store whose setup this one takes.' }
+    PartnerStore:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        externalId: { type: string }
+        legalName: { type: string }
+        shortName: { type: string }
+        city: { type: string }
+        country: { type: string }
+        currency: { type: string }
+        timezone: { type: string }
+        fyStartMonth: { type: integer }
+        status: { type: string }
     PartnerTenantInput:
       type: object
       required: [externalId, name, country, store]

@@ -35,7 +35,7 @@ Path parameters come first, as strings, then `array $body` (POST and PUT) or `ar
 - [training](#training) (11)
 - [reports](#reports) (8)
 - [supportTickets](#supporttickets) (4)
-- [partner](#partner) (17)
+- [partner](#partner) (21)
 
 ## me
 
@@ -3923,3 +3923,57 @@ Returns: an array with `data` (200).
 Queue the dead events again
 
 Returns: an array with `requeued` (200).
+
+### `$ezhr->partner()->stores()->list(string $externalId, array $query = [])`
+
+`GET /v1/partner/tenants/{externalId}/stores`
+
+The tenant's stores
+
+A store is a company of the tenant's organization. `archived=true` includes closed ones.
+
+Query:
+
+- `archived`: boolean
+
+Returns: an array with `data` (200).
+
+### `$ezhr->partner()->stores()->create(string $externalId, array $body = [])`
+
+`POST /v1/partner/tenants/{externalId}/stores`
+
+Add a store to a tenant
+
+Makes a company through the normal company code, so the plan's company limit applies (409 `plan_limit_reached`). The partner's `externalId` is the idempotency key: the same id again answers 200 with the store that exists. With `copyFrom` (the partner's id of another store) the new store takes its setup: leave types and weekend days, shifts, approval workflows, expense and ticket categories and settings, travel zones, rates and settings, payroll settings, this year's whole-company holidays and departments. No people, balances, records, files or locations are copied, and later changes to either store do not touch the other.
+
+Body:
+
+- `externalId` **required**: string
+- `legalName` **required**: string
+- `shortName`: string
+- `city`: string
+- `country`: string
+- `currency` **required**: string
+- `timezone` **required**: string
+- `fyStartMonth` **required**: integer
+- `copyFrom`: string
+
+Returns: an array with `id`, `externalId`, `legalName`, `shortName`, `city`, `country`, `currency`, `timezone`, `fyStartMonth`, `status` (200).
+
+### `$ezhr->partner()->stores()->get(string $externalId, string $storeExternalId, array $query = [])`
+
+`GET /v1/partner/tenants/{externalId}/stores/{storeExternalId}`
+
+One store
+
+Returns: an array with `id`, `externalId`, `legalName`, `shortName`, `city`, `country`, `currency`, `timezone`, `fyStartMonth`, `status` (200).
+
+### `$ezhr->partner()->stores()->close(string $externalId, string $storeExternalId, array $body = [])`
+
+`POST /v1/partner/tenants/{externalId}/stores/{storeExternalId}/close`
+
+Close a store
+
+Archives the company and frees its place in the plan. EZ HR refuses while the store has active people (409): exit or move them first.
+
+Returns: an array with `id`, `externalId`, `legalName`, `shortName`, `city`, `country`, `currency`, `timezone`, `fyStartMonth`, `status` (200).

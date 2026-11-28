@@ -174,7 +174,7 @@ answers and not SDK bugs:
 ## What is in the SDK
 
 Every part of EZ HR is an accessor on the `EzHr` facade; some have children (for example
-`EzHr::payroll()->runs()`). The full list of all 335 methods (261 organization, 57 self-service, 17 partner), with the request each one sends, its body fields, query
+`EzHr::payroll()->runs()`). The full list of all 339 methods (261 organization, 57 self-service, 21 partner), with the request each one sends, its body fields, query
 parameters and what it returns, is in the **[method reference](docs/REFERENCE.md)**.
 
 | Accessor | What it does | Methods |
@@ -472,6 +472,29 @@ A failed creation says why (`error`) and `EzHr::partner()->tenants()->retry('T-4
 owner** and no email is sent: it is yours to run. `suspend`, `resume` and `delete` (a waiting period, then the database
 is destroyed) are on the same resource. Your tenant limit and plan come from EZ HR; going over gives a `partner_quota`
 conflict.
+
+### Add a store
+
+A store is a company of the tenant's organization. Your own id is the idempotency key again:
+
+```php
+$store = EzHr::partner()->stores()->create('T-42', [
+    'externalId' => 'S-2', 'legalName' => 'Acme Marina LLC', 'currency' => 'AED', 'timezone' => 'Asia/Dubai', 'fyStartMonth' => 1,
+    'copyFrom' => 'S-1',     // optional: take the setup of another store
+]);
+
+EzHr::partner()->stores()->list('T-42');            // the stores of the tenant
+EzHr::partner()->stores()->close('T-42', 'S-2');    // frees its place in the plan
+```
+
+`copyFrom` gives the new store the **setup** of the other one so you do not repeat it for every branch: leave types and
+weekend days, shifts, approval workflows, expense and ticket categories and settings, travel zones, rates and settings,
+payroll settings, this year's whole-company holidays and departments. It copies no people, balances, records, files or
+locations, and the two stores are independent afterwards. The store's `id` is the company id that the other methods take:
+`EzHr::forTenant('T-42')->employees()->create($store['id'], [...])`.
+
+The tenant's plan limits its companies (`plan_limit_reached`). A store with active people cannot be closed: exit them
+first. EZ HR does not move an employee from one store to another, and a manager can manage people of another store.
 
 ### Link your people
 
