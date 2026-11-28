@@ -4957,6 +4957,68 @@ paths:
         '404': { $ref: '#/components/responses/Error' }
         '409': { $ref: '#/components/responses/Error' }
         '423': { $ref: '#/components/responses/Error' }
+  /v1/partner/webhook:
+    get:
+      tags: [Partner]
+      operationId: getPartnerWebhook
+      summary: Where EZ HR sends events
+      security: [{ partnerAuth: [] }]
+      responses:
+        '200': { description: Webhook, content: { application/json: { schema: { $ref: '#/components/schemas/PartnerWebhook' } } } }
+        '401': { $ref: '#/components/responses/Error' }
+    put:
+      tags: [Partner]
+      operationId: setPartnerWebhook
+      summary: Set the address events are sent to
+      description: "An https address that is reachable from the internet (private and internal addresses are refused). The first time, the signing secret is made and returned once as `secret`; later `POST /v1/partner/webhook/secret` rotates it. An empty `url` stops delivery. Every event is a POST of `{id, type, createdAt, tenant, data}` with `X-EzHr-Event`, `X-EzHr-Delivery` (the event id: the dedupe key), `X-EzHr-Timestamp` and `X-EzHr-Signature: v1=<hex HMAC-SHA256 of \"<timestamp>.<body>\">`. Reject timestamps older than 5 minutes. Delivery is at least once and in no promised order; a receiver that does not answer 2xx is asked again (30 seconds growing to 1 hour) for 24 hours, then the event is dead until `POST /v1/partner/webhook/retry`. Events: `tenant.ready`, `tenant.failed`, `tenant.suspended`, `tenant.resumed`, `employee.created`, `employee.exited`, `notification.created`, `ping`."
+      security: [{ partnerAuth: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [url], properties: { url: { type: string } } } } }
+      responses:
+        '200': { description: Webhook, content: { application/json: { schema: { $ref: '#/components/schemas/PartnerWebhook' } } } }
+        '401': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /v1/partner/webhook/secret:
+    post:
+      tags: [Partner]
+      operationId: rotatePartnerWebhookSecret
+      summary: Make a new signing secret
+      description: "Shown once. New deliveries are signed with it at once."
+      security: [{ partnerAuth: [] }]
+      responses:
+        '200': { description: Secret, content: { application/json: { schema: { type: object, properties: { secret: { type: string } } } } } }
+        '401': { $ref: '#/components/responses/Error' }
+  /v1/partner/webhook/test:
+    post:
+      tags: [Partner]
+      operationId: testPartnerWebhook
+      summary: Send a ping to the address
+      security: [{ partnerAuth: [] }]
+      responses:
+        '200': { description: What the receiver answered, content: { application/json: { schema: { type: object, properties: { delivered: { type: boolean }, status: { type: integer }, error: { type: string } } } } } }
+        '401': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /v1/partner/webhook/events:
+    get:
+      tags: [Partner]
+      operationId: listPartnerWebhookDeliveries
+      summary: The latest delivery attempts
+      description: "Newest first, kept 14 days: the event, the tenant, the HTTP status the receiver gave (0 for no answer) and the error. Never the body."
+      security: [{ partnerAuth: [] }]
+      parameters: [{ name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200 } }]
+      responses:
+        '200': { description: Attempts, content: { application/json: { schema: { type: object, properties: { data: { type: array, items: { $ref: '#/components/schemas/PartnerWebhookDelivery' } } } } } } }
+        '401': { $ref: '#/components/responses/Error' }
+  /v1/partner/webhook/retry:
+    post:
+      tags: [Partner]
+      operationId: retryPartnerWebhookDead
+      summary: Queue the dead events again
+      security: [{ partnerAuth: [] }]
+      responses:
+        '200': { description: How many, content: { application/json: { schema: { type: object, properties: { requeued: { type: integer } } } } } }
+        '401': { $ref: '#/components/responses/Error' }
 components:
   securitySchemes:
     bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
@@ -4991,6 +5053,23 @@ components:
         name: { type: string }
         roleKeys: { type: array, items: { type: string } }
         status: { type: string, enum: [active, disabled] }
+    PartnerWebhook:
+      type: object
+      properties:
+        url: { type: string }
+        hasSecret: { type: boolean }
+        secretLast4: { type: string }
+        secret: { type: string, description: 'Only when the secret was just made. Shown once.' }
+    PartnerWebhookDelivery:
+      type: object
+      properties:
+        eventId: { type: string, format: uuid }
+        type: { type: string }
+        tenantExternalId: { type: string }
+        status: { type: integer }
+        error: { type: string }
+        ms: { type: integer }
+        at: { type: string, format: date-time }
     PartnerTokenRequest:
       type: object
       required: [partnerKey, secretKey]
