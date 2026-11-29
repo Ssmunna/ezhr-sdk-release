@@ -17,7 +17,7 @@ Path parameters come first, as strings, then `array $body` (POST and PUT) or `ar
 - [privacy](#privacy) (3)
 - [audit](#audit) (1)
 - [files](#files) (3)
-- [companies](#companies) (18)
+- [companies](#companies) (19)
 - [employees](#employees) (17)
 - [announcements](#announcements) (4)
 - [holidays](#holidays) (4)
@@ -1695,7 +1695,25 @@ Returns: nothing (204).
 
 Everyone active with their manager, to draw as a tree
 
+In the order set by `POST /v1/companies/{cid}/org-chart/move`, then by name. The people who report to one manager are the rows that name that manager, in this order.
+
 Returns: an array with `data` (200).
+
+### `$ezhr->companies()->moveInOrgChart(string $cid, array $body = [])`
+
+`POST /v1/companies/{cid}/org-chart/move`
+
+Put a person under a manager, or at the top, at a place in the line
+
+Sets who the person reports to and where they stand among the people who report to that manager, and renumbers them. `managerId` null makes the person top level. `index` counts the other people under that manager without the person moved: 0 is first and a number past the end is last. The manager must be an active employee of the same company, and nobody can be placed under their own report (422). Needs `employee.manage` for the company.
+
+Body:
+
+- `id` **required**: string (uuid)
+- `managerId`: string (uuid)
+- `index`: integer
+
+Returns: nothing (204).
 
 ## employees
 

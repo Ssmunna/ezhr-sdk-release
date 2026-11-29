@@ -1,7 +1,7 @@
 # EZ HR for Laravel
 
 Run your EZ HR organization from your own Laravel app. People, leave, attendance, payroll, expenses, travel, assets,
-helpdesk, recruitment, performance, training, reports and more: **261 methods, one for every organization-level
+helpdesk, recruitment, performance, training, reports and more: **262 methods, one for every organization-level
 operation** of the EZ HR web app (and, for a SaaS with many tenants, the employee self-service and partner methods: [Partners](#partners-a-saas-with-many-tenants)). The SDK goes through the same backend and the same rules as the dashboard, so
 validation, approvals, limits and the audit trail all behave the same.
 
@@ -174,7 +174,7 @@ answers and not SDK bugs:
 ## What is in the SDK
 
 Every part of EZ HR is an accessor on the `EzHr` facade; some have children (for example
-`EzHr::payroll()->runs()`). The full list of all 339 methods (261 organization, 57 self-service, 21 partner), with the request each one sends, its body fields, query
+`EzHr::payroll()->runs()`). The full list of all 340 methods (262 organization, 57 self-service, 21 partner), with the request each one sends, its body fields, query
 parameters and what it returns, is in the **[method reference](docs/REFERENCE.md)**.
 
 | Accessor | What it does | Methods |
@@ -417,7 +417,7 @@ once by EZ HR**. There is no key to create per tenant and nobody to switch the S
 | A store or branch of a tenant | A **company** of that organization |
 | A person who signs in to your app | A **managed user** (no password, cannot sign in to EZ HR) |
 
-Everything above [Using it](#using-it) still applies: the same 261 methods, the same rules. A partner only adds how
+Everything above [Using it](#using-it) still applies: the same 262 methods, the same rules. A partner only adds how
 you sign in and **who is acting**.
 
 ### Get the partner key
@@ -441,7 +441,7 @@ revoke the old one.
 use EzHr\Laravel\Facades\EzHr;
 
 EzHr::partner()->tenants()->list();                 // 1. as the partner: create and manage tenants
-EzHr::forTenant('T-42')->employees()->list($cid);   // 2. as one tenant (its Owner): system work, the 261 methods
+EzHr::forTenant('T-42')->employees()->list($cid);   // 2. as one tenant (its Owner): system work, the 262 methods
 EzHr::forTenant('T-42')->asUser('u-9')->me()->leave()->apply([...]);  // 3. as one person: their own roles, and /me
 ```
 

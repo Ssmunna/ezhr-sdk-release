@@ -1428,9 +1428,26 @@ paths:
       tags: [Company]
       operationId: getOrgChart
       summary: Everyone active with their manager, to draw as a tree
+      description: 'In the order set by `POST /v1/companies/{cid}/org-chart/move`, then by name. The people who report to one manager are the rows that name that manager, in this order.'
       security: [{ bearerAuth: [] }]
       parameters: [{ name: cid, in: path, required: true, schema: { type: string, format: uuid } }]
       responses: { '200': { description: Nodes, content: { application/json: { schema: { type: object, properties: { data: { type: array, items: { $ref: '#/components/schemas/ChartNode' } } } } } } } }
+  /v1/companies/{cid}/org-chart/move:
+    post:
+      tags: [Company]
+      operationId: moveInOrgChart
+      summary: Put a person under a manager, or at the top, at a place in the line
+      description: "Sets who the person reports to and where they stand among the people who report to that manager, and renumbers them. `managerId` null makes the person top level. `index` counts the other people under that manager without the person moved: 0 is first and a number past the end is last. The manager must be an active employee of the same company, and nobody can be placed under their own report (422). Needs `employee.manage` for the company."
+      security: [{ bearerAuth: [] }]
+      parameters: [{ name: cid, in: path, required: true, schema: { type: string, format: uuid } }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [id], properties: { id: { type: string, format: uuid }, managerId: { type: string, format: uuid, nullable: true }, index: { type: integer, minimum: 0 } } } } }
+      responses:
+        '204': { description: Moved }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
   /v1/me/employee:
     put:
       tags: [Me]

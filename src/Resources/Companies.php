@@ -96,6 +96,8 @@ class Companies extends Resource
     /**
      * Everyone active with their manager, to draw as a tree.
      *
+     * In the order set by `POST /v1/companies/{cid}/org-chart/move`, then by name. The people who report to one manager are the rows that name that manager, in this order.
+     *
      * @param  array<string, mixed>  $query
      * @return array<mixed>
      */
@@ -103,6 +105,22 @@ class Companies extends Resource
     public function orgChart(string $cid, array $query = [], ?RequestOptions $options = null): array
     {
         return $this->doRead($this->makePath('/v1/companies/{cid}/org-chart', ['cid' => $cid]), $query, $options);
+    }
+
+    /**
+     * Put a person under a manager, or at the top, at a place in the line.
+     *
+     * Sets who the person reports to and where they stand among the people who report to that manager, and renumbers them. `managerId` null makes the person top level. `index` counts the other people under that manager without the person moved: 0 is first and a number past the end is last. The manager must be an active employee of the same company, and nobody can be placed under their own report (422). Needs `employee.manage` for the company.
+     *
+     * Body: id*, managerId, index (* required).
+     *
+     * @param  array<mixed>  $body
+     * @return array<mixed>
+     */
+    #[Endpoint('POST /v1/companies/{cid}/org-chart/move')]
+    public function moveInOrgChart(string $cid, array $body = [], ?RequestOptions $options = null): array
+    {
+        return $this->doPost($this->makePath('/v1/companies/{cid}/org-chart/move', ['cid' => $cid]), $body, $options);
     }
 
     public function grades(): Grades
