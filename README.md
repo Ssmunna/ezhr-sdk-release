@@ -49,11 +49,11 @@ ezhr/laravel-sdk` picks up every new release that fits your version constraint.
 > read-only token once: `composer config -g github-oauth.github.com <token>`. Without one it falls back to `git clone`,
 > which is slower but works.
 
-### 2. Ask for the SDK to be enabled
+### 2. Open the SDK page
 
-The SDK is **off by default**. EZ HR Platform Admin turns it on for each organization. In the Organization panel open
-**SDK**; if the page says the SDK is not enabled, press **Ask EZ HR to enable it**. When it is on, the page lets you
-create keys.
+The SDK is **on for every organization**: nobody has to switch it on. In the Organization panel open **SDK**. If you can
+see the module (the permission `org.sdk.manage`, which the Owner has), you can create keys. In the rare case that EZ HR has
+turned it off for an organization, the page says so and has a button that asks support to turn it on again.
 
 ### 3. Create a key
 
@@ -600,7 +600,7 @@ Everything the package throws extends `EzHr\Laravel\Exceptions\EzHrException`. I
 | Exception | When |
 | --- | --- |
 | `AuthenticationException` | The key or secret is wrong, revoked or regenerated. Check `.env`. |
-| `SdkDisabledException` | Platform Admin has not turned the SDK on for your organization (or turned it off). |
+| `SdkDisabledException` | EZ HR has turned the SDK off for your organization (it is on by default). |
 | `ForbiddenException` | Refused: IP not allowed (`sdk_ip_not_allowed`), domain mismatch (`sdk_domain_mismatch`), a route a key cannot use (`sdk_route_not_allowed`), or a missing permission. |
 | `NotFoundException` | The record does not exist (or is not in your organization). |
 | `ConflictException` | The record is in the wrong state, a rule blocks it, or it changed (409, 412). The message says why. For a partner: `partner_quota`, `tenant_not_ready`, `employee_has_account`, `user_linked_elsewhere`. |
@@ -626,7 +626,7 @@ try {
 | --- | --- | --- |
 | `EZHR_CLIENT_KEY is not set` (or another `EZHR_*`) | A setting is missing | Add it to `.env`; run `php artisan config:clear`. |
 | `AuthenticationException`, code `invalid_client` | Wrong client key or secret, a revoked key, or the secret was regenerated | Copy the keys again from the SDK page; regenerate if the secret is lost. |
-| `SdkDisabledException`, code `sdk_disabled` | The SDK is off for your organization | Ask EZ HR to enable it (button on the SDK page). |
+| `SdkDisabledException`, code `sdk_disabled` | EZ HR has turned the SDK off for your organization | Ask EZ HR to turn it on (button on the SDK page). |
 | `ForbiddenException`, `sdk_ip_not_allowed` | Your server's IP is not on the key's allow-list | Add the server's public IP to the key, or clear the list. Behind a proxy EZ HR must trust it (`TRUSTED_PROXIES`). |
 | `ForbiddenException`, `sdk_domain_mismatch` | `APP_URL`'s host is not the key's domain | Fix `APP_URL`, set `EZHR_APP_HOST`, or edit the key's domain. |
 | `ForbiddenException`, `sdk_route_not_allowed` | You called a route a key cannot use (`/me`, auth, platform, keys) | Use the HR methods instead; see [What a key cannot do](#what-a-key-cannot-do). |
