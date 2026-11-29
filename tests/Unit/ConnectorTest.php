@@ -42,7 +42,7 @@ class ConnectorTest extends TestCase
 
             return $r->hasHeader('Authorization', 'Bearer tok-9')
                 && $r->hasHeader('X-EzHr-App-Host', 'app.example.com')
-                && str_starts_with($r->header('User-Agent')[0], 'ezhr-laravel/1.1.0 php/')
+                && str_starts_with($r->header('User-Agent')[0], 'ezhr-laravel/1.2.0 php/')
                 && $r->hasHeader('Accept', 'application/json');
         });
     }

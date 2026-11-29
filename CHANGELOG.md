@@ -2,7 +2,7 @@
 
 All notable changes to this package. Format: [Keep a Changelog](https://keepachangelog.com), versions follow [SemVer](https://semver.org).
 
-## [Unreleased]
+## [1.2.0] - 2026-11-29
 
 ### Added
 - `companies()->moveInOrgChart($cid, ['id' => ..., 'managerId' => ..., 'index' => ...])`: puts a person under a manager (or at the top) at a place among the people who report to that manager. 262 organization methods.
