@@ -31,6 +31,8 @@ abstract class E2ETestCase extends Orchestra
         $app['config']->set('ezhr.client_key', getenv('EZHR_CLIENT_KEY') ?: null);
         $app['config']->set('ezhr.secret_key', getenv('EZHR_SECRET_KEY') ?: null);
         $app['config']->set('ezhr.app_host', getenv('EZHR_APP_HOST') ?: 'e2e.test');
+        $app['config']->set('ezhr.partner_key', getenv('EZHR_PARTNER_KEY') ?: null);
+        $app['config']->set('ezhr.partner_secret', getenv('EZHR_PARTNER_SECRET') ?: null);
         $app['config']->set('ezhr.retries', 0);
     }
 
@@ -84,5 +86,16 @@ abstract class E2ETestCase extends Orchestra
     {
         exec($this->env('EZHR_E2E_SWITCH').' '.escapeshellarg($state).' 2>&1', $out, $code);
         $this->assertSame(0, $code, implode("\n", $out));
+    }
+
+    /** Act as another partner (or another key of the same one) from here on. */
+    protected function usePartner(string $key, string $secret): void
+    {
+        config(['ezhr.partner_key' => $key, 'ezhr.partner_secret' => $secret]);
+        foreach ([Settings::class, TokenManager::class, Connector::class, FileUploader::class, Contexts::class, EzHr::class] as $abstract) {
+            $this->app->forgetInstance($abstract);
+        }
+        Facade::clearResolvedInstance(EzHr::class);
+        $this->app['cache']->store()->flush();
     }
 }

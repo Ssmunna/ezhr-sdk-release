@@ -16,7 +16,7 @@ use Illuminate\Support\ServiceProvider;
 
 class EzHrServiceProvider extends ServiceProvider
 {
-    public const VERSION = '1.0.0';
+    public const VERSION = '1.1.0';
 
     public function register(): void
     {
@@ -33,7 +33,7 @@ class EzHrServiceProvider extends ServiceProvider
             $app->make(Http::class), $app->make(Settings::class), $app->make(TokenManager::class), $app->make(Dispatcher::class),
         ));
         $this->app->singleton(FileUploader::class, fn ($app) => new FileUploader($app->make(Connector::class), $app->make(Http::class), $app->make(Settings::class)));
-        $this->app->singleton(Contexts::class, fn ($app) => new Contexts($app->make(Http::class), $app->make(CacheFactory::class), $app->make(Settings::class), $app->make(Dispatcher::class), self::VERSION));
+        $this->app->singleton(Contexts::class, fn ($app) => new Contexts($app->make(Http::class), $app->make(CacheFactory::class), $app->make(Settings::class), $app->make(Dispatcher::class), self::VERSION, $app->bound('ezhr.sleeper') ? $app->make('ezhr.sleeper') : null));
         $this->app->singleton(EzHr::class, fn ($app) => new EzHr($app->make(Connector::class), $app->make(FileUploader::class), $app->make(Contexts::class)));
         $this->app->alias(EzHr::class, 'ezhr');
     }

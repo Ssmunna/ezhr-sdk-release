@@ -2,6 +2,20 @@
 
 All notable changes to this package. Format: [Keep a Changelog](https://keepachangelog.com), versions follow [SemVer](https://semver.org).
 
+## [1.1.0] - 2026-11-29
+
+### Added
+- **Partners (a SaaS with many tenants).** `EzHr::partner()` signs tenants up as organizations and manages them (`tenants()`: create, get, list, update, suspend, resume, delete, retry, `waitUntilActive()`), their stores (`stores()`: create, list, get, close, with `copyFrom` to take the setup of another store), the people of the SaaS (`users()`: link, get, unlink) and the webhook (`webhook()`). One partner key replaces a key per tenant.
+- `EzHr::forTenant($ext)`: the 261 organization methods as one tenant's Owner, for system work.
+- `->asUser($userExt)->me()`: a person's own work through a token that carries their own roles, scope and approvals. 57 employee self-service methods (leave, attendance, payslips, expenses, travel, assets, helpdesk, performance, training, notifications and more).
+- `EzHr::webhooks()->verify($request)` checks the signature and age of a webhook and reads the event; `Webhooks::sign()` makes a signed delivery for your own tests.
+- Settings `EZHR_PARTNER_KEY`, `EZHR_PARTNER_SECRET` and `EZHR_WEBHOOK_SECRET`.
+- `EzHr::fake()` answers the partner, tenant and person token exchanges.
+- 78 new methods in the method reference; every operation of the API that a partner needs now has an SDK method (339 in all).
+
+### Changed
+- Nothing for an organization key: the same methods, the same behaviour. A new `TokenSource` interface sits behind the token manager.
+
 ## [1.0.0] - 2026-11-26
 
 ### Added

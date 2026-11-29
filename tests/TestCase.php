@@ -36,6 +36,9 @@ abstract class TestCase extends Orchestra
     {
         parent::setUp();
         // no real sleeping in tests: record what the Connector would wait
+        $this->app->instance('ezhr.sleeper', function (int $ms): void {
+            $this->sleeps[] = $ms;
+        });
         $this->app->singleton(Connector::class, fn ($app) => new Connector(
             $app->make(Http::class), $app->make(Settings::class), $app->make(TokenManager::class), $app->make(Dispatcher::class),
             function (int $ms): void {
