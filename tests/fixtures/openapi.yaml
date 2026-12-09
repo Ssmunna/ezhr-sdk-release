@@ -5866,6 +5866,7 @@ components:
         workedMin: { type: integer }
         lateMin: { type: integer }
         review: { type: string }
+        lateReason: { type: string, description: 'Why the person checked in late, when they gave a reason.' }
         fix: { type: string, description: 'pending when a correction waits for approval' }
     AttendanceMonth:
       type: object
@@ -5892,6 +5893,7 @@ components:
         remote: { type: boolean }
         review: { type: string }
         reviewId: { type: string, format: uuid, nullable: true, description: 'The flagged check-in to accept or reject (POST /v1/checkins/{id}/review).' }
+        lateReason: { type: string, description: 'Why the person checked in late, when they gave a reason.' }
     AttendanceBoard:
       type: object
       properties:
