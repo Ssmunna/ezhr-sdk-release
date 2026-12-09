@@ -145,7 +145,7 @@ Returns: an array with `data` (200).
 
 Check in, check out, start or end a break
 
-Online it is stamped with the server clock and refused (422 `check_in_refused` with `fields.reason` and `distanceM`, 422 `selfie_required`, 409 `invalid_state`) when the place, selfie or order is wrong. Office proofs are alternatives: geo-fence, office network (the caller's IP) or the office QR code; a person allowed to work remotely can also be inside an approved remote area. An offline replay (`offline: true` with `clientAt` within 48 hours) keeps its device time and is never dropped for a place or order problem: it is accepted and flagged (`review`). The `Idempotency-Key` header (or `idempotencyKey`) makes a retry return the first answer (200 instead of 201).
+Online it is stamped with the server clock and refused (422 `check_in_refused` with `fields.reason` and `distanceM`, 422 `selfie_required`, 422 `late_reason_required`, 409 `invalid_state`) when the place, selfie, reason or order is wrong. The first "in" of a day that is after the shift start plus grace needs `lateReason` (`AttendanceToday.lateAfter` says when); without one an offline replay is kept and flagged `no_late_reason`. Office proofs are alternatives: geo-fence, office network (the caller's IP) or the office QR code; a person allowed to work remotely can also be inside an approved remote area. An offline replay (`offline: true` with `clientAt` within 48 hours) keeps its device time and is never dropped for a place or order problem: it is accepted and flagged (`review`). The `Idempotency-Key` header (or `idempotencyKey`) makes a retry return the first answer (200 instead of 201).
 
 Body:
 
@@ -157,6 +157,7 @@ Body:
 - `selfieFileId`: string (uuid)
 - `clientAt`: string (date-time)
 - `offline`: boolean
+- `lateReason`: string
 - `idempotencyKey`: string
 
 Returns: an array with `id`, `kind`, `at`, `day`, `state`, `status`, `fence`, `method`, `review`, `message`, `replay` (201).

@@ -2,6 +2,11 @@
 
 All notable changes to this package. Format: [Keep a Changelog](https://keepachangelog.com), versions follow [SemVer](https://semver.org).
 
+## [1.2.1] - 2026-12-09
+
+### Added
+- `me()->attendance()->checkIn()` accepts `lateReason`: the first check-in of a day after the shift start plus grace needs one (422 `late_reason_required` otherwise; an offline replay without one is flagged `no_late_reason`). `me()->attendance()->today()` returns `lateAfter`, and the day board and month carry `lateReason`.
+
 ## [1.2.0] - 2026-11-29
 
 ### Added

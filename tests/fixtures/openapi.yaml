@@ -817,7 +817,7 @@ paths:
       tags: [Attendance]
       operationId: checkIn
       summary: Check in, check out, start or end a break
-      description: 'Online it is stamped with the server clock and refused (422 `check_in_refused` with `fields.reason` and `distanceM`, 422 `selfie_required`, 409 `invalid_state`) when the place, selfie or order is wrong. Office proofs are alternatives: geo-fence, office network (the caller''s IP) or the office QR code; a person allowed to work remotely can also be inside an approved remote area. An offline replay (`offline: true` with `clientAt` within 48 hours) keeps its device time and is never dropped for a place or order problem: it is accepted and flagged (`review`). The `Idempotency-Key` header (or `idempotencyKey`) makes a retry return the first answer (200 instead of 201).'
+      description: 'Online it is stamped with the server clock and refused (422 `check_in_refused` with `fields.reason` and `distanceM`, 422 `selfie_required`, 422 `late_reason_required`, 409 `invalid_state`) when the place, selfie, reason or order is wrong. The first "in" of a day that is after the shift start plus grace needs `lateReason` (`AttendanceToday.lateAfter` says when); without one an offline replay is kept and flagged `no_late_reason`. Office proofs are alternatives: geo-fence, office network (the caller''s IP) or the office QR code; a person allowed to work remotely can also be inside an approved remote area. An offline replay (`offline: true` with `clientAt` within 48 hours) keeps its device time and is never dropped for a place or order problem: it is accepted and flagged (`review`). The `Idempotency-Key` header (or `idempotencyKey`) makes a retry return the first answer (200 instead of 201).'
       security: [{ bearerAuth: [] }]
       requestBody:
         required: true
@@ -5793,6 +5793,7 @@ components:
         selfieFileId: { type: string, format: uuid, description: 'A ready file of kind selfie that the caller uploaded.' }
         clientAt: { type: string, format: date-time, description: 'Device time. Required for an offline replay.' }
         offline: { type: boolean }
+        lateReason: { type: string, maxLength: 500, description: 'Why the person is late. Required on the first "in" of the day when it is after the shift start plus grace (see AttendanceToday.lateAfter); refused with 422 late_reason_required when missing. An offline replay without one is kept and flagged no_late_reason.' }
         idempotencyKey: { type: string }
     CheckInResult:
       type: object
@@ -5805,7 +5806,7 @@ components:
         status: { type: string }
         fence: { type: string }
         method: { type: string }
-        review: { type: string, description: 'outside_geofence, no_proof, no_selfie or out_of_order when flagged.' }
+        review: { type: string, description: 'outside_geofence, no_proof, no_selfie, no_late_reason or out_of_order when flagged.' }
         message: { type: string }
         replay: { type: boolean }
     AttendanceNeeds:
@@ -5835,6 +5836,7 @@ components:
         remoteAllowed: { type: boolean }
         areas: { type: array, items: { $ref: '#/components/schemas/RemoteArea' } }
         review: { type: string }
+        lateAfter: { type: string, format: date-time, nullable: true, description: 'Checking in after this moment (shift start plus grace) needs a reason. Null when none applies: not checking in for the first time today, a day off, holiday, leave or no shift.' }
         targetMin: { type: integer, description: 'A full day of work in minutes: the shift length less the break (480 when the company has no shift). Use it for the progress ring.' }
         office: { allOf: [ { $ref: '#/components/schemas/AttendanceOffice' } ], nullable: true, description: 'The geo-fence of the person''s office; null when it has none' }
         limits: { $ref: '#/components/schemas/AttendanceLimits' }
