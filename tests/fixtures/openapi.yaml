@@ -136,7 +136,7 @@ paths:
       summary: Accept an invite and choose a password
       requestBody:
         required: true
-        content: { application/json: { schema: { $ref: '#/components/schemas/TokenPassword' } } }
+        content: { application/json: { schema: { $ref: '#/components/schemas/AcceptInviteInput' } } }
       responses:
         '204': { description: Account active }
         '400': { $ref: '#/components/responses/Error' }
@@ -190,6 +190,17 @@ paths:
       requestBody:
         required: true
         content: { application/json: { schema: { type: object, required: [language], properties: { language: { type: string, example: ar } } } } }
+      responses: { '204': { description: Saved }, '422': { $ref: '#/components/responses/Error' } }
+  /v1/me/timezone:
+    put:
+      tags: [Me]
+      operationId: setMyTimezone
+      summary: Choose the timezone times are shown in
+      description: 'An IANA timezone name such as `Asia/Dhaka`. It is stored and returned on `Me`. It is for display only: attendance and payroll keep using the company and location timezone.'
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [timezone], properties: { timezone: { type: string, example: Asia/Dhaka } } } } }
       responses: { '204': { description: Saved }, '422': { $ref: '#/components/responses/Error' } }
   /v1/me/privacy-requests:
     get:
@@ -5493,6 +5504,14 @@ components:
       type: object
       required: [token, password]
       properties: { token: { type: string }, password: { type: string, minLength: 12 } }
+    AcceptInviteInput:
+      type: object
+      required: [token, password]
+      properties:
+        token: { type: string }
+        password: { type: string, minLength: 12 }
+        language: { type: string, description: 'Optional language code, for example en or pt-BR. Stored on the person.', example: en }
+        timezone: { type: string, description: 'Optional IANA timezone name, for example Asia/Dhaka. Stored on the person.', example: Asia/Dhaka }
     Me:
       type: object
       properties:
@@ -5506,6 +5525,7 @@ components:
         twoFactor: { type: boolean }
         canApprove: { type: boolean, description: 'Decides requests for others: holds an approver permission, manages people, or is named in a workflow. Show the Approvals tab when true.' }
         language: { type: string, description: 'Language code, en until the person chooses', example: en }
+        timezone: { type: string, nullable: true, description: 'IANA timezone the person reads times in; null until chosen. Display only.', example: Asia/Dhaka }
     TwoFactorSetup:
       type: object
       properties: { secret: { type: string }, otpauthUrl: { type: string } }

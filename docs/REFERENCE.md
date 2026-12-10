@@ -6,7 +6,7 @@ Path parameters come first, as strings, then `array $body` (POST and PUT) or `ar
 
 ## Contents
 
-- [me](#me) (57)
+- [me](#me) (58)
 - [organization](#organization) (5)
 - [roles](#roles) (5)
 - [security](#security) (6)
@@ -43,7 +43,7 @@ Path parameters come first, as strings, then `array $body` (POST and PUT) or `ar
 
 `GET /v1/me`
 
-Returns: an array with `id`, `email`, `name`, `orgId`, `orgName`, `plan`, `roles`, `twoFactor`, `canApprove`, `language` (200).
+Returns: an array with `id`, `email`, `name`, `orgId`, `orgName`, `plan`, `roles`, `twoFactor`, `canApprove`, `language`, `timezone` (200).
 
 ### `$ezhr->forTenant($tenant)->asUser($user)->me()->setLanguage(array $body = [])`
 
@@ -56,6 +56,20 @@ A language code such as `en`, `ar` or `pt-BR`. It is stored and returned on `Me`
 Body:
 
 - `language` **required**: string
+
+Returns: nothing (204).
+
+### `$ezhr->forTenant($tenant)->asUser($user)->me()->setTimezone(array $body = [])`
+
+`PUT /v1/me/timezone`
+
+Choose the timezone times are shown in
+
+An IANA timezone name such as `Asia/Dhaka`. It is stored and returned on `Me`. It is for display only: attendance and payroll keep using the company and location timezone.
+
+Body:
+
+- `timezone` **required**: string
 
 Returns: nothing (204).
 

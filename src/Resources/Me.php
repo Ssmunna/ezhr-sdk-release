@@ -86,6 +86,22 @@ class Me extends Resource
     }
 
     /**
+     * Choose the timezone times are shown in.
+     *
+     * An IANA timezone name such as `Asia/Dhaka`. It is stored and returned on `Me`. It is for display only: attendance and payroll keep using the company and location timezone.
+     *
+     * Body: timezone* (* required).
+     *
+     * @param  array<mixed>  $body
+     * @return array<mixed>
+     */
+    #[Endpoint('PUT /v1/me/timezone')]
+    public function setTimezone(array $body = [], ?RequestOptions $options = null): array
+    {
+        return $this->doPut('/v1/me/timezone', $body, $options);
+    }
+
+    /**
      * Get my permissions.
      *
      * @param  array<string, mixed>  $query

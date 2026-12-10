@@ -15,8 +15,8 @@ use Symfony\Component\Yaml\Yaml;
  */
 class CoverageTest extends TestCase
 {
-    /** 263 organization operations, 57 employee self-service operations (`me()`), 21 partner operations (`partner()`). */
-    public const EXPECTED = 341;
+    /** 263 organization operations, 58 employee self-service operations (`me()`), 21 partner operations (`partner()`). */
+    public const EXPECTED = 342;
 
     /** Out of scope: not tenant level, not the SDK's job, or the SDK's own plumbing. */
     private const EXCLUDED = ['/v1/auth', '/v1/platform', '/v1/webhooks', '/v1/org/sdk', '/v1/sdk', '/healthz', '/readyz'];
@@ -95,7 +95,7 @@ class CoverageTest extends TestCase
     {
         $ops = array_keys($this->operations());
         $this->assertCount(self::EXPECTED, $ops, 'The OpenAPI file changed: run bin/sync-spec, then add or remove SDK methods and update sdk/COVERAGE.md.');
-        $this->assertCount(57, array_filter($ops, fn ($r) => str_contains($r, ' /v1/me')), 'employee self-service');
+        $this->assertCount(58, array_filter($ops, fn ($r) => str_contains($r, ' /v1/me')), 'employee self-service');
         $this->assertCount(21, array_filter($ops, fn ($r) => str_contains($r, ' /v1/partner')), 'partner');
     }
 
