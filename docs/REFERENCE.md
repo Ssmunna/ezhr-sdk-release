@@ -11,7 +11,7 @@ Path parameters come first, as strings, then `array $body` (POST and PUT) or `ar
 - [roles](#roles) (5)
 - [security](#security) (6)
 - [approvals](#approvals) (7)
-- [leave](#leave) (12)
+- [leave](#leave) (13)
 - [attendance](#attendance) (20)
 - [users](#users) (4)
 - [privacy](#privacy) (3)
@@ -160,7 +160,7 @@ Body:
 - `lateReason`: string
 - `idempotencyKey`: string
 
-Returns: an array with `id`, `kind`, `at`, `day`, `state`, `status`, `fence`, `method`, `review`, `message`, `replay` (201).
+Returns: an array with `id`, `kind`, `at`, `day`, `state`, `status`, `fence`, `method`, `review`, `message`, `replay`, `leaveRevert` (201).
 
 ### `$ezhr->forTenant($tenant)->asUser($user)->me()->attendance()->today(array $query = [])`
 
@@ -1076,6 +1076,18 @@ The employee can cancel their own pending request, and an approved one that has 
 
 Returns: an array with `id`, `employeeId`, `employeeCode`, `employee`, `companyId`, `typeId`, `type`, `paid`, `startOn`, `endOn`, `days`, `reason` (200).
 
+### `$ezhr->leave()->requests()->setRevertScope(string $id, array $body = [])`
+
+`PUT /v1/leave/reverts/{id}`
+
+After a check-in on a day of approved leave, the employee chooses to give back only that day (`today`) or that day and the rest of the leave (`remaining`). Only the owner, only while the revert request is pending. The waiting approval is withdrawn and a new one is sent, so the answer has a new `id` and `approvalId`. 404 when it is not theirs, 409 when it is already decided.
+
+Body:
+
+- `scope` **required**: `today` | `remaining`
+
+Returns: an array with `id`, `requestId`, `type`, `leaveFrom`, `leaveTo`, `fromDay`, `toDay`, `days`, `scope`, `remainingDays`, `status`, `approvalId` (200).
+
 ### `$ezhr->leave()->employeeBalances(string $id, array $query = [])`
 
 `GET /v1/employees/{id}/leave/balances`
@@ -1664,8 +1676,9 @@ Body:
 - `radiusM`: integer
 - `timezone` **required**: string
 - `methods`: array of string
+- `isDefault`: boolean
 
-Returns: an array with `id`, `companyId`, `name`, `address`, `city`, `lat`, `lng`, `radiusM`, `timezone`, `methods` (201).
+Returns: an array with `id`, `companyId`, `name`, `address`, `city`, `lat`, `lng`, `radiusM`, `timezone`, `methods`, `isDefault` (201).
 
 ### `$ezhr->companies()->locations()->update(string $cid, string $id, array $body = [])`
 
@@ -1681,8 +1694,9 @@ Body:
 - `radiusM`: integer
 - `timezone` **required**: string
 - `methods`: array of string
+- `isDefault`: boolean
 
-Returns: an array with `id`, `companyId`, `name`, `address`, `city`, `lat`, `lng`, `radiusM`, `timezone`, `methods` (200).
+Returns: an array with `id`, `companyId`, `name`, `address`, `city`, `lat`, `lng`, `radiusM`, `timezone`, `methods`, `isDefault` (200).
 
 ### `$ezhr->companies()->locations()->delete(string $cid, string $id, array $query = [])`
 

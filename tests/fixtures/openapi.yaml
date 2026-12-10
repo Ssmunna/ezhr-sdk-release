@@ -594,6 +594,27 @@ paths:
         '404': { $ref: '#/components/responses/Error' }
         '409': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
+  /v1/leave/reverts/{id}:
+    put:
+      tags: [Leave]
+      operationId: setLeaveRevertScope
+      description: 'After a check-in on a day of approved leave, the employee chooses to give back only that day (`today`) or that day and the rest of the leave (`remaining`). Only the owner, only while the revert request is pending. The waiting approval is withdrawn and a new one is sent, so the answer has a new `id` and `approvalId`. 404 when it is not theirs, 409 when it is already decided.'
+      security: [{ bearerAuth: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [scope]
+              properties:
+                scope: { type: string, enum: [today, remaining] }
+      responses:
+        '200': { description: The new revert request, content: { application/json: { schema: { $ref: '#/components/schemas/LeaveRevert' } } } }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
   /v1/employees/{id}/leave/balances:
     get:
       tags: [Leave]
@@ -5806,9 +5827,34 @@ components:
         status: { type: string }
         fence: { type: string }
         method: { type: string }
-        review: { type: string, description: 'outside_geofence, no_proof, no_selfie, no_late_reason or out_of_order when flagged.' }
+        review: { type: string, description: 'outside_geofence, no_proof, no_selfie, no_late_reason, out_of_order or leave_conflict when flagged.' }
         message: { type: string }
         replay: { type: boolean }
+        leaveRevert: { $ref: '#/components/schemas/LeaveRevert' }
+        pendingLeave:
+          type: object
+          description: "Set when the day is in a leave request that is not decided yet. Nothing is reverted."
+          properties:
+            requestId: { type: string, format: uuid }
+            type: { type: string }
+            startOn: { type: string }
+            endOn: { type: string }
+    LeaveRevert:
+      type: object
+      description: "A request to give leave days back after a check-in on a day of approved leave. It goes through the company's `leave_revert` approval workflow."
+      properties:
+        id: { type: string, format: uuid }
+        requestId: { type: string, format: uuid }
+        type: { type: string }
+        leaveFrom: { type: string }
+        leaveTo: { type: string }
+        fromDay: { type: string }
+        toDay: { type: string }
+        days: { type: number, description: "Working days this request gives back." }
+        scope: { type: string, enum: [today, remaining] }
+        remainingDays: { type: number, description: "Working days from today to the end of the leave: what the remaining scope would give back." }
+        status: { type: string, enum: [pending, approved, rejected, cancelled] }
+        approvalId: { type: string, format: uuid, nullable: true }
     AttendanceNeeds:
       type: object
       properties:
@@ -6160,6 +6206,7 @@ components:
         radiusM: { type: integer }
         timezone: { type: string }
         methods: { type: array, items: { type: string, enum: [selfie, geofence, wifi, qr] } }
+        isDefault: { type: boolean, description: "The company's default location. People with no location of their own check in against it, and the location pickers start on it." }
     LocationInput:
       type: object
       required: [name, timezone]
@@ -6172,6 +6219,7 @@ components:
         radiusM: { type: integer, minimum: 20, maximum: 5000 }
         timezone: { type: string }
         methods: { type: array, items: { type: string } }
+        isDefault: { type: boolean, description: "Send true to make this the default location. A save never switches the default off; make another location the default instead. The first location of a company is its default." }
     Employee:
       type: object
       properties:

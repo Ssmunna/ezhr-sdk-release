@@ -42,4 +42,20 @@ class Requests extends Resource
     {
         return $this->doPost($this->makePath('/v1/leave/requests/{id}/cancel', ['id' => $id]), $body, $options);
     }
+
+    /**
+     * Set leave revert scope.
+     *
+     * After a check-in on a day of approved leave, the employee chooses to give back only that day (`today`) or that day and the rest of the leave (`remaining`). Only the owner, only while the revert request is pending. The waiting approval is withdrawn and a new one is sent, so the answer has a new `id` and `approvalId`. 404 when it is not theirs, 409 when it is already decided.
+     *
+     * Body: scope* (* required).
+     *
+     * @param  array<mixed>  $body
+     * @return array<mixed>
+     */
+    #[Endpoint('PUT /v1/leave/reverts/{id}')]
+    public function setRevertScope(string $id, array $body = [], ?RequestOptions $options = null): array
+    {
+        return $this->doPut($this->makePath('/v1/leave/reverts/{id}', ['id' => $id]), $body, $options);
+    }
 }
