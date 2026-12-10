@@ -7,6 +7,9 @@ All notable changes to this package. Format: [Keep a Changelog](https://keepacha
 ### Added
 - `leave()->requests()->setRevertScope($id, ['scope' => 'today' | 'remaining'])`: after a check-in on a day of approved leave, chooses to give back only that day or the rest of the leave too. `me()->attendance()->checkIn()` returns `leaveRevert` (the request that was sent for approval) and `pendingLeave`. `Location` carries `isDefault` and accepts it on create and update. 263 organization methods.
 
+### Fixed
+- Uploading a CSV or Excel file by path (for example `imports()->create($cid, ['fileId' => '/path/file.csv'])`) no longer fails with "This file type is not allowed for import files" on systems where content sniffing calls a CSV `text/plain`: for those the file extension decides the type.
+
 ## [1.2.1] - 2026-12-09
 
 ### Added

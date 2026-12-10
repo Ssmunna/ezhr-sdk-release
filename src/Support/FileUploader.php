@@ -39,7 +39,7 @@ class FileUploader
             throw new EzHrException("Could not read {$path}.");
         }
         $filename ??= basename($path);
-        $contentType ??= (function_exists('mime_content_type') ? mime_content_type($path) : false) ?: 'application/octet-stream';
+        $contentType ??= $this->detectType($path, $filename);
 
         $created = $this->connector->request('POST', '/v1/files', [], ['kind' => $kind, 'filename' => $filename, 'contentType' => $contentType, 'sizeBytes' => strlen($bytes)]);
         if ($created instanceof Download || ! is_string($created['fileId'] ?? null) || ! is_string($created['uploadUrl'] ?? null)) {
@@ -68,5 +68,26 @@ class FileUploader
         }
 
         return $confirmed;
+    }
+
+    /**
+     * The content type of a local file. Content sniffing calls a CSV "text/plain" (or "application/csv") and an Excel
+     * file "application/zip" on some systems, and EZ HR only takes the real spreadsheet types, so for those the extension decides.
+     */
+    private function detectType(string $path, string $filename): string
+    {
+        $sniffed = (function_exists('mime_content_type') ? mime_content_type($path) : false) ?: 'application/octet-stream';
+        $byExtension = [
+            'csv' => 'text/csv',
+            'xls' => 'application/vnd.ms-excel',
+            'xlsx' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        ];
+        $ext = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
+        $generic = ['text/plain', 'application/csv', 'application/zip', 'application/octet-stream', 'application/x-empty', 'inode/x-empty'];
+        if (isset($byExtension[$ext]) && in_array($sniffed, $generic, true)) {
+            return $byExtension[$ext];
+        }
+
+        return $sniffed;
     }
 }
