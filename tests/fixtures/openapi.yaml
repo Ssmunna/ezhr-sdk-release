@@ -11,6 +11,7 @@ servers:
   - url: http://localhost:8080
 tags:
   - name: Auth
+  - name: Public
   - name: Payroll
   - name: Me
   - name: Organization
@@ -3476,6 +3477,37 @@ paths:
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
         '409': { $ref: '#/components/responses/Error' }
+  /v1/public/careers/{slug}/jobs/{id}:
+    get:
+      tags: [Public]
+      operationId: getPublicJob
+      summary: The public page of a job (no sign-in)
+      description: 'What anyone with the link sees: the title, the place, the company and the custom fields of the circular that HR left public, in form order. Never the hiring manager, the applicants or the fields marked internal. `slug` is the organization code; `id` is the job. A draft job, a deleted one and an unknown organization are all 404. A closed job answers with `open: false`. The link is `applyUrl` on the job.'
+      security: []
+      parameters:
+        - { name: slug, in: path, required: true, schema: { type: string }, description: 'The organization code, the same one used to sign in.' }
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: The job, content: { application/json: { schema: { $ref: '#/components/schemas/PublicJob' } } } }
+        '404': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+  /v1/public/careers/{slug}/jobs/{id}/apply:
+    post:
+      tags: [Public]
+      operationId: applyToJob
+      summary: Apply for a job from its public page (no sign-in)
+      description: 'Adds the person as a candidate in the first stage of the job, with the source Careers page. 409 when the job is closed or the same email already applied for it. 429 after 5 applications from one address in 10 minutes. `website` is a trap for scripts: leave it empty.'
+      security: []
+      parameters:
+        - { name: slug, in: path, required: true, schema: { type: string } }
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ApplyInput' } } } }
+      responses:
+        '201': { description: Applied, content: { application/json: { schema: { type: object, properties: { applied: { type: boolean } } } } } }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
   /v1/jobs/{id}:
     put:
       tags: [Recruitment]
@@ -7412,6 +7444,33 @@ components:
         firstResponseMinutes: { type: integer, nullable: true, description: Median over the last 90 days }
         satisfactionAvg: { type: number, nullable: true }
         satisfactionCount: { type: integer }
+    PublicDetail:
+      type: object
+      properties:
+        label: { type: string }
+        type: { type: string, enum: [text, textarea, richtext, number, amount, date, checkbox, select, multiselect] }
+        value: { description: 'As stored: a string, a number, true, or a list of strings. An amount is in minor units of the company currency.' }
+    PublicJob:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        place: { type: string }
+        company: { type: string }
+        currency: { type: string, description: 'For amounts.' }
+        open: { type: boolean, description: 'False once the job is closed: show that, and no form.' }
+        details: { type: array, items: { $ref: '#/components/schemas/PublicDetail' } }
+    ApplyInput:
+      type: object
+      required: [name, email]
+      properties:
+        name: { type: string }
+        email: { type: string }
+        phone: { type: string }
+        background: { type: string, description: 'Current employer and experience, up to 120 characters.' }
+        skills: { type: string }
+        note: { type: string, description: 'Up to 1000 characters.' }
+        website: { type: string, description: 'A trap for scripts. Leave it empty.' }
     JobFormField:
       type: object
       required: [key, label, type]
@@ -7423,6 +7482,7 @@ components:
         help: { type: string }
         options: { type: array, items: { type: string }, description: 'The choices of a select or multiselect.' }
         system: { type: boolean, description: 'Set by the server: a field every form has (title, place, hiringManager). It cannot be removed or change type.' }
+        internal: { type: boolean, description: 'Keeps the field off the public page of the job. The hiring manager is always internal.' }
     JobFormVersion:
       type: object
       properties:
@@ -7460,6 +7520,7 @@ components:
         formVersionId: { type: string, format: uuid, nullable: true, description: 'The job form version this job was made with. Null for a job made before forms.' }
         formVersion: { type: integer, description: 'Its number; 0 when there is none.' }
         answers: { type: object, additionalProperties: true, description: 'The values of the custom fields of that form, by field key.' }
+        applyUrl: { type: string, description: 'The public page where anyone can read the circular and apply. Empty unless the job is open.' }
     JobInput:
       type: object
       required: [title]
