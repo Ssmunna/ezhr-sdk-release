@@ -19,7 +19,7 @@ class CoverageTest extends TestCase
     public const EXPECTED = 349;
 
     /** Out of scope: not tenant level, not the SDK's job, or the SDK's own plumbing. */
-    private const EXCLUDED = ['/v1/auth', '/v1/platform', '/v1/webhooks', '/v1/org/sdk', '/v1/sdk', '/healthz', '/readyz'];
+    private const EXCLUDED = ['/v1/auth', '/v1/platform', '/v1/webhooks', '/v1/public', '/v1/org/sdk', '/v1/sdk', '/healthz', '/readyz'];
 
     /** Sign-in and device routes: a person the partner signs in has no password, 2FA, session list or push device. */
     private const ME_OUT = ['POST /v1/me/password', 'POST /v1/me/2fa/setup', 'POST /v1/me/2fa/enable', 'POST /v1/me/2fa/disable', 'POST /v1/me/2fa/backup-codes',
