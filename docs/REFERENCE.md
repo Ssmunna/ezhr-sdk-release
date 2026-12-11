@@ -30,7 +30,7 @@ Path parameters come first, as strings, then `array $body` (POST and PUT) or `ar
 - [travel](#travel) (23)
 - [assets](#assets) (9)
 - [helpdesk](#helpdesk) (14)
-- [recruitment](#recruitment) (22)
+- [recruitment](#recruitment) (24)
 - [performance](#performance) (15)
 - [training](#training) (11)
 - [reports](#reports) (8)
@@ -3206,6 +3206,22 @@ Returns: an array with `id`, `companyId`, `title`, `place`, `hiringManagerId`, `
 The form a company uses to post a job (a circular): the live version, the draft being edited (or null) and the version history. Made on first use with the fields every form has. Needs `recruitment.view`.
 
 Returns: an array with `id`, `name`, `current`, `draft`, `versions` (200).
+
+### `$ezhr->recruitment()->applicationForm()->get(string $cid, array $query = [])`
+
+`GET /v1/companies/{cid}/application-form`
+
+The form a person fills in to apply for a job on its public page: the live version, the draft being edited (or null) and the version history. Made on first use with a name, an email, a phone, the current employer, skills and a note; the name and the email are system fields that cannot be removed. It is edited like the job form: start a draft here, then save, publish, restore and discard it with the `/job-form/versions/{id}` operations, which work for both forms. Needs `recruitment.view`.
+
+Returns: an array with `id`, `name`, `current`, `draft`, `versions` (200).
+
+### `$ezhr->recruitment()->applicationForm()->startDraft(string $cid, array $body = [])`
+
+`POST /v1/companies/{cid}/application-form/draft`
+
+Starts a draft of the application form from its live version. When a draft is already open it is returned as it is. Applicants keep seeing the live version until the draft is published. Needs `recruitment.manage`.
+
+Returns: an array with `id`, `version`, `status`, `fields`, `note`, `createdBy`, `createdAt`, `publishedAt` (201).
 
 ### `$ezhr->recruitment()->jobForm()->startDraft(string $cid, array $body = [])`
 

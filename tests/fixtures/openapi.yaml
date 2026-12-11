@@ -3390,6 +3390,30 @@ paths:
         '200': { description: The form, content: { application/json: { schema: { $ref: '#/components/schemas/JobForm' } } } }
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
+  /v1/companies/{cid}/application-form:
+    get:
+      tags: [Recruitment]
+      operationId: getApplicationForm
+      description: 'The form a person fills in to apply for a job on its public page: the live version, the draft being edited (or null) and the version history. Made on first use with a name, an email, a phone, the current employer, skills and a note; the name and the email are system fields that cannot be removed. It is edited like the job form: start a draft here, then save, publish, restore and discard it with the `/job-form/versions/{id}` operations, which work for both forms. Needs `recruitment.view`.'
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: cid, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: The form, content: { application/json: { schema: { $ref: '#/components/schemas/JobForm' } } } }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /v1/companies/{cid}/application-form/draft:
+    post:
+      tags: [Recruitment]
+      operationId: startApplicationFormDraft
+      description: 'Starts a draft of the application form from its live version. When a draft is already open it is returned as it is. Applicants keep seeing the live version until the draft is published. Needs `recruitment.manage`.'
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: cid, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '201': { description: The draft, content: { application/json: { schema: { $ref: '#/components/schemas/JobFormVersion' } } } }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
   /v1/companies/{cid}/job-form/draft:
     post:
       tags: [Recruitment]
@@ -3496,7 +3520,7 @@ paths:
       tags: [Public]
       operationId: applyToJob
       summary: Apply for a job from its public page (no sign-in)
-      description: 'Adds the person as a candidate in the first stage of the job, with the source Careers page. 409 when the job is closed or the same email already applied for it. 429 after 5 applications from one address in 10 minutes. `website` is a trap for scripts: leave it empty.'
+      description: 'Adds the person as a candidate in the first stage of the job, with the source Careers page. The answers are checked against the live application form; 422 names the field (`answers.<key>`). 409 when the job is closed or the same email already applied for it. 429 after 5 well-formed applications from one address in 10 minutes. `website` is a trap for scripts: leave it empty.'
       security: []
       parameters:
         - { name: slug, in: path, required: true, schema: { type: string } }
@@ -7448,7 +7472,7 @@ components:
       type: object
       properties:
         label: { type: string }
-        type: { type: string, enum: [text, textarea, richtext, number, amount, date, checkbox, select, multiselect] }
+        type: { type: string, enum: [text, textarea, richtext, number, amount, date, checkbox, select, multiselect, email, phone, url] }
         value: { description: 'As stored: a string, a number, true, or a list of strings. An amount is in minor units of the company currency.' }
     PublicJob:
       type: object
@@ -7460,16 +7484,14 @@ components:
         currency: { type: string, description: 'For amounts.' }
         open: { type: boolean, description: 'False once the job is closed: show that, and no form.' }
         details: { type: array, items: { $ref: '#/components/schemas/PublicDetail' } }
+        apply: { type: array, items: { $ref: '#/components/schemas/JobFormField' }, description: 'The application form: what to ask the person, in order. The fields with `system: true` (name, email) go in the top level of the apply request; the others go in `answers`.' }
     ApplyInput:
       type: object
       required: [name, email]
       properties:
         name: { type: string }
         email: { type: string }
-        phone: { type: string }
-        background: { type: string, description: 'Current employer and experience, up to 120 characters.' }
-        skills: { type: string }
-        note: { type: string, description: 'Up to 1000 characters.' }
+        answers: { type: object, additionalProperties: true, description: 'The other fields of the application form, by field key, in the same value shapes as the answers of a job. A required field must be filled.' }
         website: { type: string, description: 'A trap for scripts. Leave it empty.' }
     JobFormField:
       type: object
@@ -7477,7 +7499,7 @@ components:
       properties:
         key: { type: string, description: 'Letters, numbers and underscores, starting with a letter. The name of the field in `answers`.', example: work_mode }
         label: { type: string, example: Work mode }
-        type: { type: string, enum: [text, textarea, richtext, number, amount, date, checkbox, select, multiselect, employee], description: '`employee` is only for the system field hiringManager. `amount` is a whole number of minor units.' }
+        type: { type: string, enum: [text, textarea, richtext, number, amount, date, checkbox, select, multiselect, email, phone, url, employee], description: '`employee` is only for the system field hiringManager. `amount` is a whole number of minor units.' }
         required: { type: boolean }
         help: { type: string }
         options: { type: array, items: { type: string }, description: 'The choices of a select or multiselect.' }
@@ -7563,6 +7585,8 @@ components:
         note: { type: string }
         offer: { allOf: [{ $ref: '#/components/schemas/JobOffer' }], nullable: true }
         createdAt: { type: string, format: date-time }
+        formVersionId: { type: string, format: uuid, nullable: true, description: 'The application form version the person answered on the public page. Null for a candidate added by hand.' }
+        answers: { type: object, additionalProperties: true, description: 'What the person answered on the application form, by field key.' }
     OfferInput:
       type: object
       required: [title, annualMinor, startsOn]

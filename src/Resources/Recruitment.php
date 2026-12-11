@@ -6,6 +6,7 @@ namespace EzHr\Laravel\Resources;
 
 use EzHr\Laravel\Http\Endpoint;
 use EzHr\Laravel\Http\RequestOptions;
+use EzHr\Laravel\Resources\Recruitment\ApplicationForm;
 use EzHr\Laravel\Resources\Recruitment\Candidates;
 use EzHr\Laravel\Resources\Recruitment\JobForm;
 use EzHr\Laravel\Resources\Recruitment\Jobs;
@@ -19,6 +20,8 @@ class Recruitment extends Resource
     private ?Jobs $jobs = null;
 
     private ?JobForm $jobForm = null;
+
+    private ?ApplicationForm $applicationForm = null;
 
     private ?Candidates $candidates = null;
 
@@ -44,6 +47,11 @@ class Recruitment extends Resource
     public function jobForm(): JobForm
     {
         return $this->jobForm ??= new JobForm($this->http, $this->uploader);
+    }
+
+    public function applicationForm(): ApplicationForm
+    {
+        return $this->applicationForm ??= new ApplicationForm($this->http, $this->uploader);
     }
 
     public function candidates(): Candidates
