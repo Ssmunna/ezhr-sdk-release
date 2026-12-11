@@ -3377,6 +3377,105 @@ paths:
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
+  /v1/companies/{cid}/job-form:
+    get:
+      tags: [Recruitment]
+      operationId: getJobForm
+      description: 'The form a company uses to post a job (a circular): the live version, the draft being edited (or null) and the version history. Made on first use with the fields every form has. Needs `recruitment.view`.'
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: cid, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: The form, content: { application/json: { schema: { $ref: '#/components/schemas/JobForm' } } } }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /v1/companies/{cid}/job-form/draft:
+    post:
+      tags: [Recruitment]
+      operationId: startJobFormDraft
+      description: 'Starts a draft from the live version so it can be changed. When a draft is already open it is returned as it is. Nothing changes for new jobs until the draft is published. Needs `recruitment.manage`.'
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: cid, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '201': { description: The draft, content: { application/json: { schema: { $ref: '#/components/schemas/JobFormVersion' } } } }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /v1/job-form/versions/{id}:
+    get:
+      tags: [Recruitment]
+      operationId: getJobFormVersion
+      description: 'One version of the job form, with its fields, for the version history.'
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: The version, content: { application/json: { schema: { $ref: '#/components/schemas/JobFormVersion' } } } }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+    put:
+      tags: [Recruitment]
+      operationId: saveJobFormDraft
+      description: 'Replaces the fields of a draft with the list sent, in that order. Send the whole list: add, change, remove and reorder are all one save. The system fields (title, place, hiringManager) must stay; their type is fixed and the title is always required. 409 when the version is not a draft.'
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [fields]
+              properties:
+                fields: { type: array, items: { $ref: '#/components/schemas/JobFormField' } }
+      responses:
+        '200': { description: The draft, content: { application/json: { schema: { $ref: '#/components/schemas/JobFormVersion' } } } }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+    delete:
+      tags: [Recruitment]
+      operationId: discardJobFormDraft
+      description: 'Throws a draft away. The live version is not touched. 409 when the version is not a draft.'
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '204': { description: Discarded }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+  /v1/job-form/versions/{id}/publish:
+    post:
+      tags: [Recruitment]
+      operationId: publishJobFormDraft
+      description: 'Makes a draft the live version: new jobs use it from now on. The version it replaces stays in the history, and jobs made with it keep it. 409 when the version is not a draft.'
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: false
+        content: { application/json: { schema: { type: object, properties: { note: { type: string, description: 'What changed, up to 200 characters.' } } } } }
+      responses:
+        '200': { description: The published version, content: { application/json: { schema: { $ref: '#/components/schemas/JobFormVersion' } } } }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+  /v1/job-form/versions/{id}/restore:
+    post:
+      tags: [Recruitment]
+      operationId: restoreJobFormVersion
+      description: 'Copies an earlier version into a new draft. 409 while another draft is open: publish or discard it first.'
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '201': { description: The new draft, content: { application/json: { schema: { $ref: '#/components/schemas/JobFormVersion' } } } }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
   /v1/jobs/{id}:
     put:
       tags: [Recruitment]
@@ -7313,6 +7412,36 @@ components:
         firstResponseMinutes: { type: integer, nullable: true, description: Median over the last 90 days }
         satisfactionAvg: { type: number, nullable: true }
         satisfactionCount: { type: integer }
+    JobFormField:
+      type: object
+      required: [key, label, type]
+      properties:
+        key: { type: string, description: 'Letters, numbers and underscores, starting with a letter. The name of the field in `answers`.', example: work_mode }
+        label: { type: string, example: Work mode }
+        type: { type: string, enum: [text, textarea, richtext, number, amount, date, checkbox, select, multiselect, employee], description: '`employee` is only for the system field hiringManager. `amount` is a whole number of minor units.' }
+        required: { type: boolean }
+        help: { type: string }
+        options: { type: array, items: { type: string }, description: 'The choices of a select or multiselect.' }
+        system: { type: boolean, description: 'Set by the server: a field every form has (title, place, hiringManager). It cannot be removed or change type.' }
+    JobFormVersion:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        version: { type: integer }
+        status: { type: string, enum: [draft, published, archived] }
+        fields: { type: array, items: { $ref: '#/components/schemas/JobFormField' }, description: 'In the order the form shows them. Left out of the version history list.' }
+        note: { type: string }
+        createdBy: { type: string }
+        createdAt: { type: string, format: date-time }
+        publishedAt: { type: string, format: date-time, nullable: true }
+    JobForm:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        current: { $ref: '#/components/schemas/JobFormVersion' }
+        draft: { allOf: [{ $ref: '#/components/schemas/JobFormVersion' }], nullable: true }
+        versions: { type: array, items: { $ref: '#/components/schemas/JobFormVersion' }, description: 'Newest first, without fields.' }
     Job:
       type: object
       properties:
@@ -7328,6 +7457,9 @@ components:
         stages: { type: object, additionalProperties: { type: integer } }
         closedNote: { type: string }
         createdAt: { type: string, format: date-time }
+        formVersionId: { type: string, format: uuid, nullable: true, description: 'The job form version this job was made with. Null for a job made before forms.' }
+        formVersion: { type: integer, description: 'Its number; 0 when there is none.' }
+        answers: { type: object, additionalProperties: true, description: 'The values of the custom fields of that form, by field key.' }
     JobInput:
       type: object
       required: [title]
@@ -7337,6 +7469,7 @@ components:
         hiringManagerId: { type: string, format: uuid, nullable: true }
         status: { type: string, enum: [draft, open, closed] }
         closedNote: { type: string }
+        answers: { type: object, additionalProperties: true, description: 'Values of the custom fields of the job form, by field key: a string for text, textarea, richtext, date (YYYY-MM-DD) and select, a number for number, a whole number of minor units for amount, true or false for checkbox, a list of strings for multiselect. Required fields may stay empty while the job is a draft; an open job needs them. Sending no answers on an update keeps the current ones.' }
     CandidateInput:
       type: object
       required: [jobId, name]

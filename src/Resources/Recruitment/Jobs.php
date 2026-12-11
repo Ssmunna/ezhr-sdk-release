@@ -32,7 +32,7 @@ class Jobs extends Resource
      *
      * Needs `recruitment.manage`. Saved as a draft unless `status` is open.
      *
-     * Body: title*, place, hiringManagerId, status, closedNote (* required).
+     * Body: title*, place, hiringManagerId, status, closedNote, answers (* required).
      *
      * @param  array<mixed>  $body
      * @return array<mixed>
@@ -46,7 +46,7 @@ class Jobs extends Resource
     /**
      * Update job.
      *
-     * Body: title*, place, hiringManagerId, status, closedNote (* required).
+     * Body: title*, place, hiringManagerId, status, closedNote, answers (* required).
      *
      * @param  array<mixed>  $body
      * @return array<mixed>

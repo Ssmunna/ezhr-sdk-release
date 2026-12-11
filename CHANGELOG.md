@@ -6,6 +6,7 @@ All notable changes to this package. Format: [Keep a Changelog](https://keepacha
 
 ### Added
 - `leave()->requests()->setRevertScope($id, ['scope' => 'today' | 'remaining'])`: after a check-in on a day of approved leave, chooses to give back only that day or the rest of the leave too. `me()->attendance()->checkIn()` returns `leaveRevert` (the request that was sent for approval) and `pendingLeave`. `Location` carries `isDefault` and accepts it on create and update. 263 organization methods.
+- `recruitment()->jobForm()`: the form a company posts jobs with (a circular). `get`, `startDraft`, `version`, `saveDraft($id, ['fields' => [...]])`, `discardDraft`, `publish($id, ['note' => ...])` and `restore`. HR edits a draft and publishes it; a job keeps the version it was made with. `recruitment()->jobs()->create/update` take `answers` (the custom fields, by key); jobs carry `formVersionId`, `formVersion` and `answers`. 270 organization methods.
 - `me()->setTimezone(['timezone' => 'Asia/Dhaka'])` and `timezone` on `me()->get()`: the timezone a person reads times in (display only). 58 self-service methods.
 
 ### Fixed

@@ -30,7 +30,7 @@ Path parameters come first, as strings, then `array $body` (POST and PUT) or `ar
 - [travel](#travel) (23)
 - [assets](#assets) (9)
 - [helpdesk](#helpdesk) (14)
-- [recruitment](#recruitment) (15)
+- [recruitment](#recruitment) (22)
 - [performance](#performance) (15)
 - [training](#training) (11)
 - [reports](#reports) (8)
@@ -3195,8 +3195,73 @@ Body:
 - `hiringManagerId`: string (uuid)
 - `status`: `draft` | `open` | `closed`
 - `closedNote`: string
+- `answers`: object
 
 Returns: an array with `id`, `companyId`, `title`, `place`, `hiringManagerId`, `hiringManager`, `status`, `openDays`, `candidates`, `stages`, `closedNote`, `createdAt` (201).
+
+### `$ezhr->recruitment()->jobForm()->get(string $cid, array $query = [])`
+
+`GET /v1/companies/{cid}/job-form`
+
+The form a company uses to post a job (a circular): the live version, the draft being edited (or null) and the version history. Made on first use with the fields every form has. Needs `recruitment.view`.
+
+Returns: an array with `id`, `name`, `current`, `draft`, `versions` (200).
+
+### `$ezhr->recruitment()->jobForm()->startDraft(string $cid, array $body = [])`
+
+`POST /v1/companies/{cid}/job-form/draft`
+
+Starts a draft from the live version so it can be changed. When a draft is already open it is returned as it is. Nothing changes for new jobs until the draft is published. Needs `recruitment.manage`.
+
+Returns: an array with `id`, `version`, `status`, `fields`, `note`, `createdBy`, `createdAt`, `publishedAt` (201).
+
+### `$ezhr->recruitment()->jobForm()->version(string $id, array $query = [])`
+
+`GET /v1/job-form/versions/{id}`
+
+One version of the job form, with its fields, for the version history.
+
+Returns: an array with `id`, `version`, `status`, `fields`, `note`, `createdBy`, `createdAt`, `publishedAt` (200).
+
+### `$ezhr->recruitment()->jobForm()->saveDraft(string $id, array $body = [])`
+
+`PUT /v1/job-form/versions/{id}`
+
+Replaces the fields of a draft with the list sent, in that order. Send the whole list: add, change, remove and reorder are all one save. The system fields (title, place, hiringManager) must stay; their type is fixed and the title is always required. 409 when the version is not a draft.
+
+Body:
+
+- `fields` **required**: array of object
+
+Returns: an array with `id`, `version`, `status`, `fields`, `note`, `createdBy`, `createdAt`, `publishedAt` (200).
+
+### `$ezhr->recruitment()->jobForm()->discardDraft(string $id, array $query = [])`
+
+`DELETE /v1/job-form/versions/{id}`
+
+Throws a draft away. The live version is not touched. 409 when the version is not a draft.
+
+Returns: nothing (204).
+
+### `$ezhr->recruitment()->jobForm()->publish(string $id, array $body = [])`
+
+`POST /v1/job-form/versions/{id}/publish`
+
+Makes a draft the live version: new jobs use it from now on. The version it replaces stays in the history, and jobs made with it keep it. 409 when the version is not a draft.
+
+Body:
+
+- `note`: string
+
+Returns: an array with `id`, `version`, `status`, `fields`, `note`, `createdBy`, `createdAt`, `publishedAt` (200).
+
+### `$ezhr->recruitment()->jobForm()->restore(string $id, array $body = [])`
+
+`POST /v1/job-form/versions/{id}/restore`
+
+Copies an earlier version into a new draft. 409 while another draft is open: publish or discard it first.
+
+Returns: an array with `id`, `version`, `status`, `fields`, `note`, `createdBy`, `createdAt`, `publishedAt` (201).
 
 ### `$ezhr->recruitment()->jobs()->update(string $id, array $body = [])`
 
@@ -3209,6 +3274,7 @@ Body:
 - `hiringManagerId`: string (uuid)
 - `status`: `draft` | `open` | `closed`
 - `closedNote`: string
+- `answers`: object
 
 Returns: an array with `id`, `companyId`, `title`, `place`, `hiringManagerId`, `hiringManager`, `status`, `openDays`, `candidates`, `stages`, `closedNote`, `createdAt` (200).
 
