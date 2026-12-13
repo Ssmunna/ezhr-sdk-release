@@ -4,6 +4,9 @@ All notable changes to this package. Format: [Keep a Changelog](https://keepacha
 
 ## [Unreleased]
 
+### Added
+- `me()->setName(['name' => ...])` (`PUT /v1/me/name`): a person changes the name shown for their own account. An employee's HR record keeps its own name. 360 methods (280 organization, 59 self-service, 21 partner).
+
 ## [1.4.0] - 2026-12-13
 
 ### Added

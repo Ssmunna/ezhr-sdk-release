@@ -6,7 +6,7 @@ Path parameters come first, as strings, then `array $body` (POST and PUT) or `ar
 
 ## Contents
 
-- [me](#me) (58)
+- [me](#me) (59)
 - [organization](#organization) (5)
 - [roles](#roles) (5)
 - [security](#security) (6)
@@ -44,6 +44,20 @@ Path parameters come first, as strings, then `array $body` (POST and PUT) or `ar
 `GET /v1/me`
 
 Returns: an array with `id`, `email`, `name`, `orgId`, `orgName`, `plan`, `roles`, `twoFactor`, `canApprove`, `language`, `timezone` (200).
+
+### `$ezhr->forTenant($tenant)->asUser($user)->me()->setName(array $body = [])`
+
+`PUT /v1/me/name`
+
+Change the name shown for my account
+
+Changes the sign-in account name only. An employee's HR record keeps its own name, which HR changes.
+
+Body:
+
+- `name` **required**: string
+
+Returns: nothing (204).
 
 ### `$ezhr->forTenant($tenant)->asUser($user)->me()->setLanguage(array $body = [])`
 

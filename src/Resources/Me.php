@@ -70,6 +70,22 @@ class Me extends Resource
     }
 
     /**
+     * Change the name shown for my account.
+     *
+     * Changes the sign-in account name only. An employee's HR record keeps its own name, which HR changes.
+     *
+     * Body: name* (* required).
+     *
+     * @param  array<mixed>  $body
+     * @return array<mixed>
+     */
+    #[Endpoint('PUT /v1/me/name')]
+    public function setName(array $body = [], ?RequestOptions $options = null): array
+    {
+        return $this->doPut('/v1/me/name', $body, $options);
+    }
+
+    /**
      * Choose the language of the app and emails.
      *
      * A language code such as `en`, `ar` or `pt-BR`. It is stored and returned on `Me`; translating is up to the clients.

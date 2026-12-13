@@ -181,6 +181,17 @@ paths:
       responses:
         '200': { description: The signed-in user, content: { application/json: { schema: { $ref: '#/components/schemas/Me' } } } }
         '401': { $ref: '#/components/responses/Error' }
+  /v1/me/name:
+    put:
+      tags: [Me]
+      operationId: setMyName
+      summary: Change the name shown for my account
+      description: 'Changes the sign-in account name only. An employee''s HR record keeps its own name, which HR changes.'
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [name], properties: { name: { type: string, maxLength: 120, example: Daniel Okafor } } } } }
+      responses: { '204': { description: Saved }, '422': { $ref: '#/components/responses/Error' } }
   /v1/me/language:
     put:
       tags: [Me]

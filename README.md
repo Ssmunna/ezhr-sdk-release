@@ -174,7 +174,7 @@ answers and not SDK bugs:
 ## What is in the SDK
 
 Every part of EZ HR is an accessor on the `EzHr` facade; some have children (for example
-`EzHr::payroll()->runs()`). The full list of all 359 methods (280 organization, 58 self-service, 21 partner), with the request each one sends, its body fields, query
+`EzHr::payroll()->runs()`). The full list of all 360 methods (280 organization, 59 self-service, 21 partner), with the request each one sends, its body fields, query
 parameters and what it returns, is in the **[method reference](docs/REFERENCE.md)**.
 
 | Accessor | What it does | Methods |
