@@ -4,7 +4,9 @@ All notable changes to this package. Format: [Keep a Changelog](https://keepacha
 
 ## [Unreleased]
 
-## [1.3.0] - 2026-12-13
+## [1.3.1] - 2026-12-13
+
+Same as 1.3.0, which was never published (the release workflow could not push to the release repository).
 
 ### Added
 - `leave()->requests()->setRevertScope($id, ['scope' => 'today' | 'remaining'])`: after a check-in on a day of approved leave, chooses to give back only that day or the rest of the leave too. `me()->attendance()->checkIn()` returns `leaveRevert` (the request that was sent for approval) and `pendingLeave`. `Location` carries `isDefault` and accepts it on create and update. 263 organization methods.
