@@ -30,7 +30,7 @@ class Scheduled extends Resource
      *
      * Needs `report.manage`. The caller must be allowed to read the report (422 otherwise). The worker makes the file at the time, in the company timezone, stores it (kind `report`), notifies recipients who have an account and emails all of them.
      *
-     * Body: reportKey*, frequency*, weekday, monthDay, atTime*, format*, recipients*, enabled (* required).
+     * Body: reportKey*, frequency*, weekday, monthDay, atTime*, format*, recipients*, enabled, timezone (* required).
      *
      * @param  array<mixed>  $body
      * @return array<mixed>
@@ -44,7 +44,7 @@ class Scheduled extends Resource
     /**
      * Update scheduled report.
      *
-     * Body: reportKey*, frequency*, weekday, monthDay, atTime*, format*, recipients*, enabled (* required).
+     * Body: reportKey*, frequency*, weekday, monthDay, atTime*, format*, recipients*, enabled, timezone (* required).
      *
      * @param  array<mixed>  $body
      * @return array<mixed>

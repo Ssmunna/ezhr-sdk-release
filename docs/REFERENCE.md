@@ -33,7 +33,7 @@ Path parameters come first, as strings, then `array $body` (POST and PUT) or `ar
 - [recruitment](#recruitment) (24)
 - [performance](#performance) (15)
 - [training](#training) (11)
-- [reports](#reports) (8)
+- [reports](#reports) (16)
 - [supportTickets](#supporttickets) (4)
 - [partner](#partner) (21)
 
@@ -3739,7 +3739,7 @@ Returns: an array with `data` (200).
 
 `GET /v1/companies/{cid}/reports/{key}`
 
-Returns: an array with `key`, `title`, `period`, `value`, `delta`, `deltaTone`, `note`, `series`, `available`, `reason`, `unit` (200).
+Returns: an array with `key`, `title`, `period`, `value`, `delta`, `deltaTone`, `note`, `series`, `available`, `reason`, `unit`, `groupBy` (200).
 
 ### `$ezhr->reports()->export(string $cid, string $key, array $query = [])`
 
@@ -3752,6 +3752,105 @@ Query:
 - `format`: string
 
 Returns: a file (`Download`, text/csv, application/pdf, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet).
+
+### `$ezhr->reports()->group()->list(array $query = [])`
+
+`GET /v1/org/reports`
+
+The report library added up over the companies you may read
+
+Needs `org.companies.view`; companies where the caller lacks `report.view` are left out. Counts, hours and days are added; percentages are worked out again from the added counts. Pay reports (`payroll_cost`, `travel_cost`) are never added across currencies: they carry one block per currency in `currencies`. `companies` is the table by company.
+
+Query:
+
+- `groupBy`: `company` | `country`
+
+Returns: an array with `data` (200).
+
+### `$ezhr->reports()->group()->get(string $key, array $query = [])`
+
+`GET /v1/org/reports/{key}`
+
+Query:
+
+- `groupBy`: `company` | `country`
+
+Returns: an array with `key`, `title`, `period`, `value`, `delta`, `deltaTone`, `note`, `series`, `available`, `reason`, `unit`, `groupBy` (200).
+
+### `$ezhr->reports()->group()->export(string $key, array $query = [])`
+
+`GET /v1/org/reports/{key}/export`
+
+Downloads the group report: `format` csv (default), xlsx or pdf. Needs `org.reports.export`. 403 when no company allows reading it. Audited as `REPORT_EXPORT`.
+
+Query:
+
+- `groupBy`: `company` | `country`
+- `format`: string
+
+Returns: a file (`Download`, text/csv, application/pdf, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet).
+
+### `$ezhr->reports()->groupScheduled()->list(array $query = [])`
+
+`GET /v1/org/scheduled-reports`
+
+Schedules of the group report (`scope` group). Needs `org.reports.export`.
+
+Returns: an array with `data` (200).
+
+### `$ezhr->reports()->groupScheduled()->create(array $body = [])`
+
+`POST /v1/org/scheduled-reports`
+
+Needs `org.reports.export`. The caller must be allowed to read the group report (422 otherwise). `timezone` (an IANA name such as Asia/Dhaka) is where `atTime` is read; empty means the time zone of the first company.
+
+Body:
+
+- `reportKey` **required**: string
+- `frequency` **required**: `daily` | `weekly` | `monthly`
+- `weekday`: integer
+- `monthDay`: integer
+- `atTime` **required**: string
+- `format` **required**: `pdf` | `xlsx` | `csv`
+- `recipients` **required**: array of string
+- `enabled`: boolean
+- `timezone`: string
+
+Returns: an array with `id`, `companyId`, `scope`, `timezone`, `reportKey`, `report`, `frequency`, `weekday`, `monthDay`, `atTime`, `format`, `recipients` (201).
+
+### `$ezhr->reports()->groupScheduled()->update(string $id, array $body = [])`
+
+`PUT /v1/org/scheduled-reports/{id}`
+
+Body:
+
+- `reportKey` **required**: string
+- `frequency` **required**: `daily` | `weekly` | `monthly`
+- `weekday`: integer
+- `monthDay`: integer
+- `atTime` **required**: string
+- `format` **required**: `pdf` | `xlsx` | `csv`
+- `recipients` **required**: array of string
+- `enabled`: boolean
+- `timezone`: string
+
+Returns: an array with `id`, `companyId`, `scope`, `timezone`, `reportKey`, `report`, `frequency`, `weekday`, `monthDay`, `atTime`, `format`, `recipients` (200).
+
+### `$ezhr->reports()->groupScheduled()->delete(string $id, array $query = [])`
+
+`DELETE /v1/org/scheduled-reports/{id}`
+
+Stops the schedule. Files already made are kept.
+
+Returns: nothing (204).
+
+### `$ezhr->reports()->groupScheduled()->run(string $id, array $body = [])`
+
+`POST /v1/org/scheduled-reports/{id}/run`
+
+Makes the group report straight away with the caller's rights (the next scheduled run stays).
+
+Returns: an array with `id`, `companyId`, `scope`, `timezone`, `reportKey`, `report`, `frequency`, `weekday`, `monthDay`, `atTime`, `format`, `recipients` (200).
 
 ### `$ezhr->reports()->scheduled()->list(string $cid, array $query = [])`
 
@@ -3775,8 +3874,9 @@ Body:
 - `format` **required**: `pdf` | `xlsx` | `csv`
 - `recipients` **required**: array of string
 - `enabled`: boolean
+- `timezone`: string
 
-Returns: an array with `id`, `companyId`, `reportKey`, `report`, `frequency`, `weekday`, `monthDay`, `atTime`, `format`, `recipients`, `enabled`, `when` (201).
+Returns: an array with `id`, `companyId`, `scope`, `timezone`, `reportKey`, `report`, `frequency`, `weekday`, `monthDay`, `atTime`, `format`, `recipients` (201).
 
 ### `$ezhr->reports()->scheduled()->update(string $id, array $body = [])`
 
@@ -3792,8 +3892,9 @@ Body:
 - `format` **required**: `pdf` | `xlsx` | `csv`
 - `recipients` **required**: array of string
 - `enabled`: boolean
+- `timezone`: string
 
-Returns: an array with `id`, `companyId`, `reportKey`, `report`, `frequency`, `weekday`, `monthDay`, `atTime`, `format`, `recipients`, `enabled`, `when` (200).
+Returns: an array with `id`, `companyId`, `scope`, `timezone`, `reportKey`, `report`, `frequency`, `weekday`, `monthDay`, `atTime`, `format`, `recipients` (200).
 
 ### `$ezhr->reports()->scheduled()->delete(string $id, array $query = [])`
 
@@ -3809,7 +3910,7 @@ Returns: nothing (204).
 
 Makes the report straight away with the caller''s rights (the next scheduled run stays). The file is `lastFileId` (open it with `/v1/files/{id}/url`).
 
-Returns: an array with `id`, `companyId`, `reportKey`, `report`, `frequency`, `weekday`, `monthDay`, `atTime`, `format`, `recipients`, `enabled`, `when` (200).
+Returns: an array with `id`, `companyId`, `scope`, `timezone`, `reportKey`, `report`, `frequency`, `weekday`, `monthDay`, `atTime`, `format`, `recipients` (200).
 
 ## supportTickets
 

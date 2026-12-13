@@ -4,6 +4,13 @@ All notable changes to this package. Format: [Keep a Changelog](https://keepacha
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-13
+
+### Added
+- **Group reports** (the Reports page of the Organization panel). `reports()->group()`: `list`, `get($key)` and `export($key, ['format' => 'csv'|'xlsx'|'pdf'])` give the report library added up over the companies the key may read: counts, hours and days are added, percentages are worked out again from the added counts. Each report has a `companies` table (`groupBy` => `company`, or `country` to add the companies of a country up). `payroll_cost` and `travel_cost` are never added across currencies: they carry one block per currency in `currencies`. `reports()->groupScheduled()`: `list`, `create`, `update`, `delete`, `run`, to have a group report made and mailed on a schedule (`timezone` is where `atTime` is read). 280 organization methods.
+- New report `attendance_rate` (company and group): days attended out of days expected; a half day counts as half, holidays, days off and approved leave are not counted. `reports()->list/get/export` accept the key `attendance_rate`.
+- Schedules carry `scope` (`company` or `group`) and `timezone`; `companyId` is null for a group schedule.
+
 ## [1.3.1] - 2026-12-13
 
 Same as 1.3.0, which was never published (the release workflow could not push to the release repository).

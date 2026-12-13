@@ -15,8 +15,8 @@ use Symfony\Component\Yaml\Yaml;
  */
 class CoverageTest extends TestCase
 {
-    /** 272 organization operations, 58 employee self-service operations (`me()`), 21 partner operations (`partner()`). */
-    public const EXPECTED = 351;
+    /** 280 organization operations, 58 employee self-service operations (`me()`), 21 partner operations (`partner()`). */
+    public const EXPECTED = 359;
 
     /** Out of scope: not tenant level, not the SDK's job, or the SDK's own plumbing. */
     private const EXCLUDED = ['/v1/auth', '/v1/platform', '/v1/webhooks', '/v1/public', '/v1/org/sdk', '/v1/sdk', '/healthz', '/readyz'];

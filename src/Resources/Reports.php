@@ -6,6 +6,8 @@ namespace EzHr\Laravel\Resources;
 
 use EzHr\Laravel\Http\Endpoint;
 use EzHr\Laravel\Http\RequestOptions;
+use EzHr\Laravel\Resources\Reports\Group;
+use EzHr\Laravel\Resources\Reports\GroupScheduled;
 use EzHr\Laravel\Resources\Reports\Scheduled;
 use EzHr\Laravel\Support\Download;
 
@@ -14,6 +16,10 @@ use EzHr\Laravel\Support\Download;
  */
 class Reports extends Resource
 {
+    private ?Group $group = null;
+
+    private ?GroupScheduled $groupScheduled = null;
+
     private ?Scheduled $scheduled = null;
 
     /**
@@ -56,6 +62,16 @@ class Reports extends Resource
     public function export(string $cid, string $key, array $query = [], ?RequestOptions $options = null): array|Download
     {
         return $this->doGet($this->makePath('/v1/companies/{cid}/reports/{key}/export', ['cid' => $cid, 'key' => $key]), $query, $options);
+    }
+
+    public function group(): Group
+    {
+        return $this->group ??= new Group($this->http, $this->uploader);
+    }
+
+    public function groupScheduled(): GroupScheduled
+    {
+        return $this->groupScheduled ??= new GroupScheduled($this->http, $this->uploader);
     }
 
     public function scheduled(): Scheduled

@@ -4090,7 +4090,7 @@ paths:
       security: [{ bearerAuth: [] }]
       parameters:
         - { name: cid, in: path, required: true, schema: { type: string, format: uuid } }
-        - { name: key, in: path, required: true, schema: { type: string, enum: [headcount, attrition, leave_liability, overtime, payroll_cost, gender_balance, travel_cost] } }
+        - { name: key, in: path, required: true, schema: { type: string, enum: [headcount, attrition, leave_liability, overtime, payroll_cost, gender_balance, travel_cost, attendance_rate] } }
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Report' } } } }
         '403': { $ref: '#/components/responses/Error' }
@@ -4103,10 +4103,106 @@ paths:
       security: [{ bearerAuth: [] }]
       parameters:
         - { name: cid, in: path, required: true, schema: { type: string, format: uuid } }
-        - { name: key, in: path, required: true, schema: { type: string, enum: [headcount, attrition, leave_liability, overtime, payroll_cost, gender_balance, travel_cost] } }
+        - { name: key, in: path, required: true, schema: { type: string, enum: [headcount, attrition, leave_liability, overtime, payroll_cost, gender_balance, travel_cost, attendance_rate] } }
         - { name: format, in: query, schema: { type: string } }
       responses:
         '200': { description: The file, content: { text/csv: { schema: { type: string, format: binary } }, application/pdf: { schema: { type: string, format: binary } }, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet: { schema: { type: string, format: binary } } } }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /v1/org/reports:
+    get:
+      tags: [Reports]
+      operationId: orgListReports
+      summary: The report library added up over the companies you may read
+      description: 'Needs `org.companies.view`; companies where the caller lacks `report.view` are left out. Counts, hours and days are added; percentages are worked out again from the added counts. Pay reports (`payroll_cost`, `travel_cost`) are never added across currencies: they carry one block per currency in `currencies`. `companies` is the table by company.'
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: groupBy, in: query, schema: { type: string, enum: [company, country] }, description: 'What the `companies` rows stand for. Default company.' }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, properties: { data: { type: array, items: { $ref: '#/components/schemas/Report' } } } } } } }
+        '403': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /v1/org/reports/{key}:
+    get:
+      tags: [Reports]
+      operationId: orgGetReport
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: groupBy, in: query, schema: { type: string, enum: [company, country] }, description: 'What the `companies` rows stand for. Default company.' }
+        - { name: key, in: path, required: true, schema: { type: string, enum: [headcount, attrition, leave_liability, overtime, payroll_cost, gender_balance, travel_cost, attendance_rate] } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Report' } } } }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /v1/org/reports/{key}/export:
+    get:
+      tags: [Reports]
+      operationId: orgExportReport
+      description: 'Downloads the group report: `format` csv (default), xlsx or pdf. Needs `org.reports.export`. 403 when no company allows reading it. Audited as `REPORT_EXPORT`.'
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: groupBy, in: query, schema: { type: string, enum: [company, country] }, description: 'What the `companies` rows stand for. Default company.' }
+        - { name: key, in: path, required: true, schema: { type: string, enum: [headcount, attrition, leave_liability, overtime, payroll_cost, gender_balance, travel_cost, attendance_rate] } }
+        - { name: format, in: query, schema: { type: string } }
+      responses:
+        '200': { description: The file, content: { text/csv: { schema: { type: string, format: binary } }, application/pdf: { schema: { type: string, format: binary } }, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet: { schema: { type: string, format: binary } } } }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /v1/org/scheduled-reports:
+    get:
+      tags: [Reports]
+      operationId: orgListScheduledReports
+      description: 'Schedules of the group report (`scope` group). Needs `org.reports.export`.'
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, properties: { data: { type: array, items: { $ref: '#/components/schemas/ScheduledReport' } } } } } } }
+        '403': { $ref: '#/components/responses/Error' }
+    post:
+      tags: [Reports]
+      operationId: orgCreateScheduledReport
+      description: 'Needs `org.reports.export`. The caller must be allowed to read the group report (422 otherwise). `timezone` (an IANA name such as Asia/Dhaka) is where `atTime` is read; empty means the time zone of the first company.'
+      security: [{ bearerAuth: [] }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ScheduledReportInput' } } } }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/ScheduledReport' } } } }
+        '403': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /v1/org/scheduled-reports/{id}:
+    put:
+      tags: [Reports]
+      operationId: orgUpdateScheduledReport
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ScheduledReportInput' } } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/ScheduledReport' } } } }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+    delete:
+      tags: [Reports]
+      operationId: orgDeleteScheduledReport
+      description: 'Stops the schedule. Files already made are kept.'
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '204': { description: Done }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /v1/org/scheduled-reports/{id}/run:
+    post:
+      tags: [Reports]
+      operationId: orgRunScheduledReport
+      description: 'Makes the group report straight away with the caller''s rights (the next scheduled run stays).'
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/ScheduledReport' } } } }
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
@@ -7789,6 +7885,15 @@ components:
         available: { type: boolean }
         reason: { type: string }
         unit: { type: string }
+        groupBy: { type: string, enum: [company, country], description: Group reports only - what each row of `companies` stands for }
+        companies:
+          type: array
+          description: Group reports only - one row per company (or per country with groupBy=country).
+          items: { type: object, properties: { companyId: { type: string, format: uuid }, name: { type: string }, value: { type: string }, number: { type: number, format: double }, unit: { type: string } } }
+        currencies:
+          type: array
+          description: Group pay reports only - one block per currency, never added together.
+          items: { type: object, properties: { currency: { type: string }, value: { type: string }, delta: { type: string }, series: { type: array, items: { type: object, properties: { label: { type: string }, value: { type: number, format: double } } } } } }
     ScheduledReportInput:
       type: object
       required: [reportKey, frequency, atTime, format, recipients]
@@ -7801,11 +7906,14 @@ components:
         format: { type: string, enum: [pdf, xlsx, csv] }
         recipients: { type: array, items: { type: string } }
         enabled: { type: boolean }
+        timezone: { type: string, description: Group schedules only - where atTime is read }
     ScheduledReport:
       type: object
       properties:
         id: { type: string, format: uuid }
-        companyId: { type: string, format: uuid }
+        companyId: { type: string, format: uuid, nullable: true, description: Null for a group schedule }
+        scope: { type: string, enum: [company, group] }
+        timezone: { type: string }
         reportKey: { type: string }
         report: { type: string }
         frequency: { type: string }
